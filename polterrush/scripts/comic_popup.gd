@@ -8,6 +8,8 @@ var _velocity: Vector3 = Vector3(0.0, 2.2, 0.0)
 
 
 static func spawn(parent: Node, world_pos: Vector3, text: String, color: Color = Color(1.0, 0.92, 0.15), font_size: int = 86) -> ComicPopup:
+	if parent == null:
+		return null
 	var popup := ComicPopup.new()
 	parent.add_child(popup)
 	popup.global_position = world_pos + Vector3(randf_range(-0.35, 0.35), randf_range(0.2, 0.6), randf_range(-0.35, 0.35))

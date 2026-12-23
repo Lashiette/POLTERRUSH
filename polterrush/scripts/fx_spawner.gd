@@ -101,3 +101,49 @@ static func spawn_zip_trail(parent: Node, from_pos: Vector3, to_pos: Vector3, co
 	tw.tween_property(mi, "scale:z", 0.05, 0.26)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.26)
 	tw.chain().tween_callback(mi.queue_free)
+
+
+static func spawn_robot_explosion(parent: Node, center: Vector3, launch_dir: Vector3, is_boss: bool = false) -> void:
+	# Explosive burst of flying dark steel armor plates + glowing electric coolant sparks!
+	if parent == null:
+		return
+	spawn_puff(parent, center, Color(0.14, 0.94, 1.0), 10 if is_boss else 6, 1.4 if is_boss else 0.9)
+	spawn_puff(parent, center, Color(1.0, 0.48, 0.08), 8 if is_boss else 5, 1.2 if is_boss else 0.8)
+
+	var metal_mat := StandardMaterial3D.new()
+	metal_mat.albedo_color = Color(0.16, 0.19, 0.25)
+	metal_mat.metallic = 0.85
+	metal_mat.roughness = 0.22
+
+	var spark_mat := StandardMaterial3D.new()
+	spark_mat.albedo_color = Color(1.0, 0.82, 0.20)
+	spark_mat.emission_enabled = true
+	spark_mat.emission = Color(1.0, 0.72, 0.14)
+	spark_mat.emission_energy_multiplier = 4.5
+	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	var piece_count := 16 if is_boss else 10
+	var dir := launch_dir.normalized() if launch_dir.length() > 0.1 else Vector3.UP
+	for i in range(piece_count):
+		var rb := RigidBody3D.new()
+		rb.collision_layer = 0
+		rb.collision_mask = 1
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		var is_spark := (i % 2 == 0)
+		bm.size = Vector3(0.08, 0.08, 0.34) if is_spark else Vector3(randf_range(0.18, 0.38), randf_range(0.08, 0.20), randf_range(0.18, 0.36))
+		mi.mesh = bm
+		mi.material_override = spark_mat if is_spark else metal_mat
+		rb.add_child(mi)
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = bm.size
+		cs.shape = bs
+		rb.add_child(cs)
+		parent.add_child(rb)
+		rb.global_position = center + Vector3(randf_range(-0.4, 0.4), randf_range(-0.2, 0.6), randf_range(-0.4, 0.4))
+		rb.linear_velocity = dir * randf_range(6.0, 16.0) + Vector3(randf_range(-8.0, 8.0), randf_range(3.0, 11.0), randf_range(-8.0, 8.0))
+		rb.angular_velocity = Vector3(randf_range(-18, 18), randf_range(-18, 18), randf_range(-18, 18))
+		var tw := rb.create_tween()
+		tw.tween_interval(2.4)
+		tw.tween_callback(rb.queue_free)

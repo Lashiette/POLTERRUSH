@@ -66,11 +66,11 @@ func _build_visual() -> void:
 	add_child(_portal_light)
 
 	_sign_lbl = Label3D.new()
-	_sign_lbl.text = "🔒 VÝŤAH → SEKTOR 2 (ZÍSKAJ DUŠU!)"
-	_sign_lbl.font_size = 64
-	_sign_lbl.outline_size = 16
+	_sign_lbl.text = "VYTAH [LOCKED] // ZISKAJ CAST LUDKOSTI"
+	_sign_lbl.font_size = 52
+	_sign_lbl.outline_size = 12
 	_sign_lbl.modulate = Color(0.65, 0.72, 0.82)
-	_sign_lbl.position = Vector3(0, 5.1, 0.2)
+	_sign_lbl.position = Vector3(0, 5.0, 0.2)
 	add_child(_sign_lbl)
 
 
@@ -91,7 +91,7 @@ func _on_vault_claimed(_pid: String, _pname: String, _desc: String) -> void:
 	_is_open = true
 	monitoring = true
 	AudioFX.play_sfx("elevator_ding", 0.0, 3.0)
-	_sign_lbl.text = "▲ VÝŤAH OTVORENÝ! VSTOUP → SEKTOR 2 (KUCHYŇA) ▲"
+	_sign_lbl.text = "VYTAH OTVORENY // SEKTOR 02"
 	_sign_lbl.modulate = Color(0.15, 0.98, 1.0)
 	var tw := create_tween()
 	tw.set_parallel(true)

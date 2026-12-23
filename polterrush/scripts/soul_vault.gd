@@ -141,11 +141,11 @@ func _build_visual() -> void:
 	add_child(vault_light)
 
 	_label = Label3D.new()
-	_label.font_size = 72
-	_label.outline_size = 18
-	_label.outline_modulate = Color(0.04, 0.05, 0.08)
+	_label.font_size = 56
+	_label.outline_size = 14
+	_label.outline_modulate = Color(0.03, 0.04, 0.07)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.position = Vector3(0, 4.3, 0)
+	_label.position = Vector3(0, 4.2, 0)
 	add_child(_label)
 	_refresh_label()
 
@@ -154,10 +154,10 @@ func _refresh_label() -> void:
 	if _label == null:
 		return
 	if _locked:
-		_label.text = "🔒 VITRÍNA ZAMKNUTÁ\nPORAZ MINI-BOSSA NA 3. PODLAŽÍ!"
-		_label.modulate = Color(1.0, 0.30, 0.20)
+		_label.text = "SOUL VAULT [LOCKED]\nELIMINUJ SEKTOROVEHO MECHA"
+		_label.modulate = Color(1.0, 0.28, 0.22)
 	else:
-		_label.text = "✨ %s\nROZBI VITRÍNU!" % part_name
+		_label.text = "%s\nROZBI VITRINU" % part_name
 		_label.modulate = Color(1.0, 0.92, 0.22)
 
 
@@ -187,7 +187,7 @@ func _process(delta: float) -> void:
 func _on_body_entered(_body: Node3D) -> void:
 	if _locked:
 		AudioFX.play_sfx("shield", 0.1, 1.0)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.0, 0), "🔒 NAJPRV PORAZ MINI-BOSSA!", Color(1.0, 0.3, 0.2), 86)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.0, 0), "LOCKED // ELIMINUJ MECHA", Color(1.0, 0.28, 0.22), 78)
 		return
 	claim_vault()
 
@@ -204,7 +204,7 @@ func claim_vault() -> void:
 	if root != null:
 		FxSpawner.spawn_puff(root, global_position + Vector3(0, 1.8, 0), Color(1.0, 0.88, 0.22), 16, 1.9)
 		FxSpawner.spawn_puff(root, global_position + Vector3(0, 1.8, 0), Color(0.15, 0.96, 1.0), 14, 1.6)
-		ComicPopup.spawn(root, global_position + Vector3(0, 2.9, 0), "✨ %s ZÍSKANÁ!" % part_name, Color(1.0, 0.92, 0.22), 124)
+		ComicPopup.spawn(root, global_position + Vector3(0, 2.9, 0), "%s ZISKANA" % part_name, Color(1.0, 0.92, 0.22), 112)
 
 	GameManager.claim_soul_part(part_id, part_name, ability_desc, global_position)
 	queue_free()

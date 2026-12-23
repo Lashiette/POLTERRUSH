@@ -4,96 +4,148 @@ extends Node3D
 signal perk_chosen(perk_id: String)
 
 var _cam: Camera3D
-var _shaft_stripes: Array[MeshInstance3D] = []
-var _mirror_avatar: Node3D
+var _hologram_pivot: Node3D
+var _city_towers: Array[MeshInstance3D] = []
+var _floor_led_label: Label3D
 var _ui_layer: CanvasLayer
 var _ride_time: float = 0.0
+var _floor_counter: float = 25.0
 
 
 func _ready() -> void:
-	_build_cabin()
+	_build_luxury_glass_elevator()
 	_build_perk_ui()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func _build_cabin() -> void:
-	var dark := PropFactory.make_toon_material(Color(0.10, 0.12, 0.18), 0.5, 0.28, Color.BLACK, 0.0, 0.0)
-	var gold := PropFactory.make_toon_material(Color(1.0, 0.84, 0.14), 0.7, 0.22, Color(1.0, 0.78, 0.1), 1.8, 0.0)
-	var cyan := StandardMaterial3D.new()
-	cyan.albedo_color = Color(0.12, 0.96, 1.0)
-	cyan.emission_enabled = true
-	cyan.emission = Color(0.12, 0.96, 1.0)
-	cyan.emission_energy_multiplier = 3.0
-	cyan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+func _build_luxury_glass_elevator() -> void:
+	var brushed_steel := StandardMaterial3D.new()
+	brushed_steel.albedo_color = Color(0.10, 0.12, 0.16)
+	brushed_steel.metallic = 0.82
+	brushed_steel.roughness = 0.24
 
-	# Elevator Floor, Ceiling, Side Walls
-	_add_box(Vector3(5.6, 0.3, 5.6), Vector3(0, -0.15, 0), dark)
-	_add_box(Vector3(5.6, 0.3, 5.6), Vector3(0, 4.2, 0), dark)
-	_add_box(Vector3(0.3, 4.4, 5.6), Vector3(-2.7, 2.1, 0), dark)
-	_add_box(Vector3(0.3, 4.4, 5.6), Vector3(2.7, 2.1, 0), dark)
-	_add_box(Vector3(4.8, 0.14, 0.14), Vector3(0, 3.9, -2.2), cyan)
-	_add_box(Vector3(4.8, 0.14, 0.14), Vector3(0, 0.1, -2.2), gold)
+	var dark_marble := ShaderMaterial.new()
+	dark_marble.shader = load("res://shaders/office_floor.gdshader")
+	dark_marble.set_shader_parameter("stripe_color", Color(0.12, 0.94, 1.0))
 
-	# Warm cozy elevator light
-	var ol := OmniLight3D.new()
-	ol.light_color = Color(1.0, 0.88, 0.65)
-	ol.light_energy = 4.5
-	ol.omni_range = 12.0
-	ol.position = Vector3(0, 3.4, 0.5)
-	add_child(ol)
+	var chrome := StandardMaterial3D.new()
+	chrome.albedo_color = Color(0.86, 0.90, 0.96)
+	chrome.metallic = 0.92
+	chrome.roughness = 0.14
 
-	# Moving Neon Shaft Floor Stripes outside glass back wall (creates genuine ascending illusion!)
-	var stripe_mat := StandardMaterial3D.new()
-	stripe_mat.albedo_color = Color(1.0, 0.42, 0.10)
-	stripe_mat.emission_enabled = true
-	stripe_mat.emission = Color(1.0, 0.38, 0.08)
-	stripe_mat.emission_energy_multiplier = 2.6
-	stripe_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for i in range(10):
-		var st := _add_box(Vector3(9.0, 0.25, 0.25), Vector3(0, float(i) * 2.2 - 5.0, -4.5), stripe_mat)
-		_shaft_stripes.append(st)
+	var cyan_led := StandardMaterial3D.new()
+	cyan_led.albedo_color = Color(0.14, 0.96, 1.0)
+	cyan_led.emission_enabled = true
+	cyan_led.emission = Color(0.14, 0.96, 1.0)
+	cyan_led.emission_energy_multiplier = 3.2
+	cyan_led.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
-	# === THE HUMANITY MIRROR / HOLOGRAM BODY SCANNER! ===
-	var mirror_frame := _add_box(Vector3(2.5, 3.1, 0.14), Vector3(0, 1.95, -2.35), gold)
-	var mirror_glass := StandardMaterial3D.new()
-	mirror_glass.albedo_color = Color(0.05, 0.14, 0.24, 0.85)
-	mirror_glass.emission_enabled = true
-	mirror_glass.emission = Color(0.08, 0.45, 0.68)
-	mirror_glass.emission_energy_multiplier = 0.85
-	mirror_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_add_box(Vector3(2.2, 2.8, 0.16), Vector3(0, 1.95, -2.33), mirror_glass)
+	var rain_glass := ShaderMaterial.new()
+	rain_glass.shader = load("res://shaders/rain_window.gdshader")
+	rain_glass.set_shader_parameter("rain_color", Color(0.35, 0.92, 1.0))
 
-	var scan_lbl := Label3D.new()
+	# Polished dark marble floor, recessed ceiling, dark brushed steel side walls
+	_add_box(Vector3(6.4, 0.3, 6.2), Vector3(0, -0.15, 0), dark_marble)
+	_add_box(Vector3(6.4, 0.3, 6.2), Vector3(0, 4.3, 0), brushed_steel)
+	_add_box(Vector3(0.3, 4.5, 6.2), Vector3(-3.1, 2.15, 0), brushed_steel)
+	_add_box(Vector3(0.3, 4.5, 6.2), Vector3(3.1, 2.15, 0), brushed_steel)
+
+	# Sleek Chrome Handrails & Overhead Recessed Neon Strip
+	_add_box(Vector3(0.08, 0.08, 5.2), Vector3(-2.85, 1.05, 0), chrome)
+	_add_box(Vector3(0.08, 0.08, 5.2), Vector3(2.85, 1.05, 0), chrome)
+	_add_box(Vector3(5.6, 0.09, 0.18), Vector3(0, 4.10, -2.2), cyan_led)
+	_add_box(Vector3(5.6, 0.09, 0.18), Vector3(0, 4.10, 0.8), cyan_led)
+
+	# Panoramic Floor-to-Ceiling Rain-Streaked Glass Back Wall!
+	_add_box(Vector3(6.0, 4.1, 0.08), Vector3(0, 2.1, -2.95), rain_glass)
+	_add_box(Vector3(0.18, 4.2, 0.18), Vector3(-1.9, 2.1, -2.92), brushed_steel)
+	_add_box(Vector3(0.18, 4.2, 0.18), Vector3(1.9, 2.1, -2.92), brushed_steel)
+
+	# Scrolling 3D Night Skyscraper Cityscape outside the Panoramic Glass!
+	var facade_shader: Shader = load("res://shaders/skyscraper_facade.gdshader")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	for i in range(16):
+		var bmat := ShaderMaterial.new()
+		bmat.shader = facade_shader
+		bmat.set_shader_parameter("base_color", Color(0.06, 0.08, 0.15))
+		bmat.set_shader_parameter("seed_offset", float(i) * 4.3)
+		var bx := rng.randf_range(-28.0, 28.0)
+		var bz := rng.randf_range(-16.0, -48.0)
+		var bh := rng.randf_range(26.0, 56.0)
+		var b := _add_box(Vector3(rng.randf_range(5.5, 11.5), bh, rng.randf_range(5.5, 11.5)), Vector3(bx, rng.randf_range(-12.0, 22.0), bz), bmat)
+		_city_towers.append(b)
+
+	# Overhead Architectural Spotlights
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(0, 4.0, -0.4)
+	spot.rotation_degrees = Vector3(-75, 0, 0)
+	spot.light_color = Color(0.70, 0.94, 1.0)
+	spot.light_energy = 7.5
+	spot.spot_range = 12.0
+	spot.spot_angle = 48.0
+	add_child(spot)
+
+	var warm_fill := OmniLight3D.new()
+	warm_fill.position = Vector3(0, 3.2, 1.8)
+	warm_fill.light_color = Color(1.0, 0.78, 0.52)
+	warm_fill.light_energy = 2.6
+	warm_fill.omni_range = 10.0
+	add_child(warm_fill)
+
+	# Digital LED Floor Display above panoramic window
+	_floor_led_label = Label3D.new()
+	_floor_led_label.text = "FLOOR 25  //  ASCENDING"
+	_floor_led_label.font_size = 52
+	_floor_led_label.outline_size = 10
+	_floor_led_label.modulate = Color(0.14, 0.96, 1.0)
+	_floor_led_label.position = Vector3(0, 3.65, -2.75)
+	add_child(_floor_led_label)
+
+	# === ADULT 1.85m HOLOGRAPHIC HUMANITY SCANNER (Quaternius Suit.glb + Scanline Shader!) ===
+	var pad := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 1.05
+	pm.bottom_radius = 1.18
+	pm.height = 0.14
+	pad.mesh = pm
+	pad.material_override = brushed_steel
+	pad.position = Vector3(0, 0.07, -1.1)
+	add_child(pad)
+
+	var ring := MeshInstance3D.new()
+	var rm := TorusMesh.new()
+	rm.inner_radius = 0.96
+	rm.outer_radius = 1.04
+	ring.mesh = rm
+	ring.material_override = cyan_led
+	ring.position = Vector3(0, 0.15, -1.1)
+	add_child(ring)
+
+	_hologram_pivot = Node3D.new()
+	_hologram_pivot.position = Vector3(0, 0.22, -1.1)
+	_hologram_pivot.scale = Vector3.ONE * 1.18
+	add_child(_hologram_pivot)
+	_hologram_pivot.add_child(PropFactory.build_humanity_hologram(
+		GameManager.has_soul_part("left_hand"),
+		GameManager.has_soul_part("legs")
+	))
+
+	var status_lbl := Label3D.new()
 	var hcount := GameManager.unlocked_soul_parts.size()
-	scan_lbl.text = "SKENER ĽUDSKOSTI: %d / 5" % hcount
-	scan_lbl.font_size = 54
-	scan_lbl.outline_size = 14
-	scan_lbl.modulate = Color(0.14, 0.96, 1.0)
-	scan_lbl.position = Vector3(0, 3.68, -2.25)
-	add_child(scan_lbl)
-
-	# Visually assemble the Ghost -> Human inside the Mirror!
-	_mirror_avatar = Node3D.new()
-	_mirror_avatar.position = Vector3(0, 1.85, -1.75)
-	add_child(_mirror_avatar)
-	_mirror_avatar.add_child(PropFactory.build_ghost_orb())
-
-	if GameManager.has_soul_part("left_hand"):
-		var hand := PropFactory.build_spectral_hand()
-		hand.position = Vector3(-0.62, 0.05, 0.12)
-		hand.scale = Vector3.ONE * 1.15
-		_mirror_avatar.add_child(hand)
-	if GameManager.has_soul_part("legs"):
-		var legs := PropFactory.build_spectral_legs()
-		legs.position = Vector3(0.0, -0.78, 0.0)
-		legs.scale = Vector3.ONE * 1.25
-		_mirror_avatar.add_child(legs)
+	status_lbl.text = "HUMANITY RECONSTRUCTION  [%d / 5]\nARM ONLINE  //  NEXT: LEGS (SECTOR 02)" % hcount
+	status_lbl.font_size = 34
+	status_lbl.outline_size = 8
+	status_lbl.modulate = Color(0.88, 0.96, 1.0)
+	status_lbl.position = Vector3(0, 2.75, -1.1)
+	add_child(status_lbl)
 
 	_cam = Camera3D.new()
-	_cam.fov = 68.0
-	_cam.position = Vector3(0, 1.95, 2.05)
+	_cam.fov = 62.0
+	_cam.position = Vector3(0, 1.72, 2.25)
 	_cam.current = true
 	add_child(_cam)
+	_cam.look_at(Vector3(0, 1.55, -1.5), Vector3.UP)
 
 
 func _add_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
@@ -109,19 +161,22 @@ func _add_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 
 func _process(delta: float) -> void:
 	_ride_time += delta
-	# Subtle elevator hum vibration
-	_cam.position.x = sin(_ride_time * 32.0) * 0.012
-	_cam.position.y = 1.95 + cos(_ride_time * 24.0) * 0.015
+	_floor_counter = minf(30.0, _floor_counter + delta * 0.9)
+	_floor_led_label.text = "FLOOR %02d  //  SECTOR 02: NEON KITCHEN" % int(_floor_counter)
 
-	# Rush neon shaft stripes downward (elevator climbing fast!)
-	for st in _shaft_stripes:
-		st.position.y -= delta * 14.0
-		if st.position.y < -6.0:
-			st.position.y += 22.0
+	# Subtle realistic cabin motion + smooth breathing camera
+	_cam.position.x = sin(_ride_time * 0.6) * 0.14 + sin(_ride_time * 28.0) * 0.006
+	_cam.position.y = 1.72 + cos(_ride_time * 22.0) * 0.008
+	_cam.look_at(Vector3(0, 1.52, -1.2), Vector3.UP)
 
-	if _mirror_avatar != null:
-		_mirror_avatar.rotate_y(delta * 1.1)
-		_mirror_avatar.position.y = 1.85 + sin(_ride_time * 2.8) * 0.08
+	# Scroll glittering city skyscrapers smoothly downward past the rain-streaked glass!
+	for b in _city_towers:
+		b.position.y -= delta * 7.5
+		if b.position.y < -36.0:
+			b.position.y += 68.0
+
+	if _hologram_pivot != null:
+		_hologram_pivot.rotate_y(delta * 0.85)
 
 
 func _build_perk_ui() -> void:
@@ -130,45 +185,48 @@ func _build_perk_ui() -> void:
 	add_child(_ui_layer)
 
 	var top_lbl := Label.new()
-	top_lbl.text = "🎵 PREKLIATY VÝŤAH — STÚPAME NA SEKTOR 2: NEÓNOVÁ KUCHYŇA!\nVyber 1 Rule-Breaker Perk (kumulatívna škoda: $%d)" % GameManager.insurance_damage
+	top_lbl.text = "PENTHOUSE ELEVATOR  //  SELECT SYSTEM UPGRADE  (DAMAGE BILL: $%d)" % GameManager.insurance_damage
 	top_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	top_lbl.offset_left = -450
-	top_lbl.offset_right = 450
+	top_lbl.offset_left = -460
+	top_lbl.offset_right = 460
 	top_lbl.offset_top = 24
 	top_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top_lbl.add_theme_font_size_override("font_size", 22)
-	top_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.14))
-	top_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	top_lbl.add_theme_constant_override("outline_size", 5)
+	top_lbl.add_theme_font_size_override("font_size", 20)
+	top_lbl.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	top_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07))
+	top_lbl.add_theme_constant_override("outline_size", 4)
 	_ui_layer.add_child(top_lbl)
 
 	var hbox := HBoxContainer.new()
 	hbox.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hbox.offset_left = 80
-	hbox.offset_right = -80
-	hbox.offset_top = -225
+	hbox.offset_left = 100
+	hbox.offset_right = -100
+	hbox.offset_top = -205
 	hbox.offset_bottom = -28
-	hbox.add_theme_constant_override("separation", 22)
+	hbox.add_theme_constant_override("separation", 20)
 	_ui_layer.add_child(hbox)
 
 	var perks := [
 		{
 			"id": "phase_ghost",
-			"title": "⚡ FÁZOVÝ DUCH",
-			"desc": "+60% dĺžka Slow-Mo\n+50% energia lietania [Space]\n+ rýchlejšie stúpanie vo vzduchu",
-			"col": Color(0.14, 0.96, 1.0),
+			"code": "MOD-01",
+			"title": "PHASE OVERCLOCK",
+			"desc": "+60% Slow-Mo duration\n+50% Ghost Flight reserve\nHigher vertical air thrust",
+			"col": Color(0.14, 0.94, 1.0),
 		},
 		{
 			"id": "chain_blast",
-			"title": "💥 REŤAZOVÝ VÝBUCH",
-			"desc": "+45% väčší rádius všetkých explózií\n2× poškodenie Mini-Bossom!\n(Ideálne do Kuchyne!)",
-			"col": Color(1.0, 0.42, 0.10),
+			"code": "MOD-02",
+			"title": "THERMAL CHAIN",
+			"desc": "+45% Blast radius on all combos\n2x Armor damage vs Mini-Boss Mechs",
+			"col": Color(1.0, 0.44, 0.10),
 		},
 		{
 			"id": "hyper_overload",
-			"title": "🔥 HYPER-OVERLOAD",
-			"desc": "Polter-Overload (Katamari Golem)\nsa nabije už po 2 killoch\nnamiesto 4!",
-			"col": Color(1.0, 0.85, 0.12),
+			"code": "MOD-03",
+			"title": "HYPER OVERLOAD",
+			"desc": "Polter-Overload charges in 2 kills\ninstead of 4",
+			"col": Color(1.0, 0.84, 0.14),
 		},
 	]
 
@@ -176,36 +234,44 @@ func _build_perk_ui() -> void:
 		var panel := PanelContainer.new()
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.06, 0.08, 0.14, 0.92)
+		sb.bg_color = Color(0.05, 0.07, 0.11, 0.92)
 		sb.border_color = p["col"]
-		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(10)
+		sb.border_width_top = 3
+		sb.border_width_left = 1
+		sb.border_width_right = 1
+		sb.border_width_bottom = 1
+		sb.set_corner_radius_all(4)
 		sb.set_content_margin_all(16)
 		panel.add_theme_stylebox_override("panel", sb)
 		hbox.add_child(panel)
 
 		var vb := VBoxContainer.new()
-		vb.add_theme_constant_override("separation", 8)
+		vb.add_theme_constant_override("separation", 6)
 		panel.add_child(vb)
+
+		var cl := Label.new()
+		cl.text = String(p["code"])
+		cl.add_theme_font_size_override("font_size", 12)
+		cl.add_theme_color_override("font_color", p["col"])
+		vb.add_child(cl)
 
 		var tl := Label.new()
 		tl.text = String(p["title"])
-		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tl.add_theme_font_size_override("font_size", 22)
-		tl.add_theme_color_override("font_color", p["col"])
+		tl.add_theme_font_size_override("font_size", 21)
+		tl.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
 		vb.add_child(tl)
 
 		var dl := Label.new()
 		dl.text = String(p["desc"])
-		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		dl.add_theme_font_size_override("font_size", 15)
+		dl.add_theme_font_size_override("font_size", 14)
+		dl.add_theme_color_override("font_color", Color(0.76, 0.82, 0.90))
 		vb.add_child(dl)
 
 		var btn := Button.new()
-		btn.text = "VYBRAŤ & OTVORIŤ DVERE!"
-		btn.custom_minimum_size = Vector2(0, 42)
+		btn.text = "INSTALL & BREACH SECTOR 02"
+		btn.custom_minimum_size = Vector2(0, 38)
 		var pid := String(p["id"])
 		btn.pressed.connect(func():
 			AudioFX.play_sfx("combo", 0.0, 3.0)

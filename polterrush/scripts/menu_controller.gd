@@ -48,10 +48,9 @@ func show_screen(screen: Screen) -> void:
 
 
 func _build_ui() -> void:
-	# Soft dark blurred-feel backdrop for Pause / Briefing / Settings
 	_backdrop = ColorRect.new()
 	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_backdrop.color = Color(0.03, 0.05, 0.09, 0.72)
+	_backdrop.color = Color(0.02, 0.03, 0.06, 0.78)
 	add_child(_backdrop)
 
 	_build_main_panel()
@@ -61,32 +60,38 @@ func _build_ui() -> void:
 	_build_settings_panel()
 
 
-func _make_card_style(border_col: Color = Color(0.12, 0.94, 1.0)) -> StyleBoxFlat:
+func _make_card_style(border_col: Color = Color(0.14, 0.94, 1.0)) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.08, 0.13, 0.92)
+	sb.bg_color = Color(0.05, 0.06, 0.10, 0.93)
 	sb.border_color = border_col
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(12)
+	sb.border_width_left = 4
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.set_corner_radius_all(4)
 	sb.set_content_margin_all(26)
 	return sb
 
 
-func _make_btn(text: String, accent: Color = Color(0.12, 0.88, 1.0), primary: bool = false) -> Button:
+func _make_btn(text: String, accent: Color = Color(0.14, 0.92, 1.0), primary: bool = false) -> Button:
 	var btn := Button.new()
 	btn.text = text
-	btn.custom_minimum_size = Vector2(0, 50 if primary else 44)
-	btn.add_theme_font_size_override("font_size", 21 if primary else 18)
+	btn.custom_minimum_size = Vector2(0, 48 if primary else 42)
+	btn.add_theme_font_size_override("font_size", 18 if primary else 16)
 
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = accent if primary else Color(0.12, 0.15, 0.22, 0.95)
+	normal.bg_color = accent if primary else Color(0.10, 0.13, 0.19, 0.95)
 	normal.border_color = accent
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(8)
+	normal.border_width_left = 3
+	normal.border_width_top = 1
+	normal.border_width_right = 1
+	normal.border_width_bottom = 1
+	normal.set_corner_radius_all(4)
 	normal.set_content_margin_all(10)
 
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = accent.lightened(0.18) if primary else Color(0.18, 0.24, 0.34, 1.0)
-	hover.border_color = Color(1.0, 0.92, 0.22)
+	hover.bg_color = accent.lightened(0.16) if primary else Color(0.16, 0.21, 0.30, 1.0)
+	hover.border_color = Color(1.0, 0.88, 0.18)
 
 	var pressed := normal.duplicate() as StyleBoxFlat
 	pressed.bg_color = accent.darkened(0.15)
@@ -94,8 +99,8 @@ func _make_btn(text: String, accent: Color = Color(0.12, 0.88, 1.0), primary: bo
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)
-	btn.add_theme_color_override("font_color", Color(0.04, 0.05, 0.08) if primary else Color(0.95, 0.97, 1.0))
-	btn.add_theme_color_override("font_hover_color", Color(0.04, 0.05, 0.08) if primary else Color(1.0, 0.94, 0.28))
+	btn.add_theme_color_override("font_color", Color(0.03, 0.04, 0.06) if primary else Color(0.92, 0.95, 0.98))
+	btn.add_theme_color_override("font_hover_color", Color(0.03, 0.04, 0.06) if primary else Color(1.0, 0.92, 0.24))
 	return btn
 
 
@@ -104,56 +109,51 @@ func _make_lbl(txt: String, size: int, color: Color = Color(0.95, 0.97, 1.0)) ->
 	l.text = txt
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07))
-	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05))
+	l.add_theme_constant_override("outline_size", 3)
 	return l
 
 
 func _build_main_panel() -> void:
 	_main_panel = PanelContainer.new()
 	_main_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	_main_panel.offset_left = 56
-	_main_panel.offset_right = 510
-	_main_panel.offset_top = -245
-	_main_panel.offset_bottom = 245
-	_main_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.12, 0.95, 1.0)))
+	_main_panel.offset_left = 60
+	_main_panel.offset_right = 515
+	_main_panel.offset_top = -250
+	_main_panel.offset_bottom = 250
+	_main_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.14, 0.94, 1.0)))
 	add_child(_main_panel)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	_main_panel.add_child(vb)
 
-	var tag := _make_lbl("👻 AGENTÚRA B.O.O. — NEON-NOIR OVERHAUL v0.5", 13, Color(1.0, 0.85, 0.14))
-	var title := _make_lbl("POLTERRUSH", 52, Color(0.14, 0.96, 1.0))
-	var sub := _make_lbl("2 Sektory (Kancelária → Výťah → Kuchyňa) • Mini-Bossovia\nReálne 3D modely • Lietanie ducha • 6 Zakázaných komb!", 16, Color(0.86, 0.90, 0.96))
-	vb.add_child(tag)
-	vb.add_child(title)
-	vb.add_child(sub)
+	vb.add_child(_make_lbl("B.O.O. CONTAINMENT BREACH  //  BUILD v0.6", 12, Color(1.0, 0.84, 0.14)))
+	vb.add_child(_make_lbl("POLTERRUSH", 54, Color(0.98, 0.99, 1.0)))
+	vb.add_child(_make_lbl("Possess everyday objects. Hijack security robots.\nReclaim your humanity across the skyscraper.", 15, Color(0.74, 0.82, 0.92)))
+	vb.add_child(HSeparator.new())
 
-	var sep := HSeparator.new()
-	vb.add_child(sep)
-
-	var play_btn := _make_btn("⚡ HRAŤ — CELÁ VEŽA (SEKTOR 1 → VÝŤAH → KUCHYŇA)", Color(1.0, 0.84, 0.12), true)
+	var play_btn := _make_btn("PLAY TOWER  //  SECTOR 01 -> ELEVATOR -> SECTOR 02", Color(0.14, 0.94, 1.0), true)
 	play_btn.pressed.connect(func():
 		_return_screen = Screen.MAIN
 		show_screen(Screen.BRIEFING)
 	)
-	var s2_btn := _make_btn("🔥 RÝCHLY TEST: SEKTOR 2 (NEÓNOVÁ KUCHYŇA)", Color(1.0, 0.42, 0.10))
+	var s2_btn := _make_btn("JUMP TO SECTOR 02  //  NEON KITCHEN", Color(1.0, 0.44, 0.10))
 	s2_btn.pressed.connect(func():
 		show_screen(Screen.NONE)
 		emit_signal("start_sector2_requested")
 	)
-	var help_btn := _make_btn("📖 OVLÁDANIE & 6 ZAKÁZANÝCH KOMB")
+	var help_btn := _make_btn("CONTROLS & 10 FORBIDDEN COMBOS")
 	help_btn.pressed.connect(func():
 		_return_screen = Screen.MAIN
 		show_screen(Screen.HELP)
 	)
-	var set_btn := _make_btn("⚙️ NASTAVENIA (GRAFIKA / MYŠ / ZVUK)")
+	var set_btn := _make_btn("SETTINGS  //  GRAPHICS, MOUSE, AUDIO")
 	set_btn.pressed.connect(func():
 		_return_screen = Screen.MAIN
 		show_screen(Screen.SETTINGS)
 	)
-	var quit_btn := _make_btn("❌ UKONČIŤ HRU", Color(1.0, 0.30, 0.24))
+	var quit_btn := _make_btn("EXIT TO DESKTOP", Color(0.95, 0.24, 0.22))
 	quit_btn.pressed.connect(func(): get_tree().quit())
 
 	vb.add_child(play_btn)
@@ -166,22 +166,22 @@ func _build_main_panel() -> void:
 func _build_briefing_panel() -> void:
 	_briefing_panel = PanelContainer.new()
 	_briefing_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_briefing_panel.offset_left = -430
-	_briefing_panel.offset_right = 430
+	_briefing_panel.offset_left = -435
+	_briefing_panel.offset_right = 435
 	_briefing_panel.offset_top = -275
 	_briefing_panel.offset_bottom = 275
-	_briefing_panel.add_theme_stylebox_override("panel", _make_card_style(Color(1.0, 0.85, 0.12)))
+	_briefing_panel.add_theme_stylebox_override("panel", _make_card_style(Color(1.0, 0.84, 0.14)))
 	add_child(_briefing_panel)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
 	_briefing_panel.add_child(vb)
 
-	var h := _make_lbl("📋 RÝCHLA NÁPOVEDA PRED ŠTARTOM — SEKTOR 1", 26, Color(1.0, 0.88, 0.14))
+	var h := _make_lbl("MISSION BRIEFING  //  SECTOR 01: NIGHT OFFICE", 24, Color(1.0, 0.86, 0.14))
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(h)
 
-	var mission := _make_lbl("🎯 CIEĽ: Prebi sa na 3. podlažie, poraz MINI-BOSSA, rozbi VITRÍNU DUŠE (1/5 Ruka → 2/5 Nohy) a nastúp do PREKLIATEHO VÝŤAHU po perk!", 17, Color(0.18, 0.96, 1.0))
+	var mission := _make_lbl("OBJECTIVE: Ascend 3 atrium floors, destroy the UV Shield Mech on Floor 3, shatter the Soul Vault (1/5 ARM), and enter the Penthouse Elevator to Sector 02.", 16, Color(0.16, 0.94, 1.0))
 	mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(mission)
 
@@ -189,30 +189,28 @@ func _build_briefing_panel() -> void:
 	cols.add_theme_constant_override("separation", 24)
 	vb.add_child(cols)
 
-	# Left Column: Controls
 	var c1 := VBoxContainer.new()
 	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c1.add_theme_constant_override("separation", 6)
 	cols.add_child(c1)
-	c1.add_child(_make_lbl("🎮 ZÁKLADNÉ OVLÁDANIE", 19, Color(1.0, 0.85, 0.14)))
+	c1.add_child(_make_lbl("CORE CONTROLS", 17, Color(1.0, 0.84, 0.14)))
 	var ctrl_txt := _make_lbl(
-		"• WASD — Pohyb & drift\n• SPACE — Skok | DRŽ [SPACE] VO VZDUCHU = LIETANIE DUCHA!\n• DRŽ [RMB] → NAMIER → PUSŤ\n   Slow-Mo lúč a bleskový preskok do predmetu!\n• [E] alebo [SHIFT] — Magneticky prilep 2. predmet\n• [LMB] — Špeciálna akcia / odpálenie komba\n• [F] — Hoď predmet | [V] — 1st / 3rd kamera | [ESC] — Pauza\n\n💡 TIP: Predmety tvoriace KOMBO žiaria ZLATÝM diamantom!",
-		15,
-		Color(0.92, 0.95, 1.0)
+		"WASD          Move & drift\nSPACE         Jump  |  HOLD IN AIR = Ghost Flight\nRMB (HOLD)    Slow-Mo Lock -> Zip to Prop OR HIJACK ROBOT\nE / SHIFT     Magnet Snap 2nd prop (Forbidden Combos)\nLMB           Prop Ability / Combo / Hijacked Plasma Gun\nF             Throw current prop (or Robot Self-Destruct)\nV             Toggle 1st / 3rd Person Camera\nR / ESC       Instant Restart / Pause Menu",
+		14,
+		Color(0.90, 0.94, 0.98)
 	)
 	ctrl_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	c1.add_child(ctrl_txt)
 
-	# Right Column: Forbidden Combos
 	var c2 := VBoxContainer.new()
 	c2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c2.add_theme_constant_override("separation", 8)
+	c2.add_theme_constant_override("separation", 6)
 	cols.add_child(c2)
-	c2.add_child(_make_lbl("⚡ 6 ZAKÁZANÝCH KOMB (PRILEP CEZ [E]!)", 19, Color(1.0, 0.50, 0.12)))
+	c2.add_child(_make_lbl("KEY FORBIDDEN COMBOS [E]", 17, Color(1.0, 0.44, 0.12)))
 	var combo_txt := _make_lbl(
-		"SEKTOR 1 (KANCELÁRIA):\n🟡 Stolička + 🔴 Hasičák → TURBO ROCKET DRIFT\n🔵 Mikrovlnka + ⚪ Kov → PLAZMOVÁ BOMBA (DING!)\n🟢 Hriankovač + 💧 Voda → ELEKTROŠOK (10,000V!)\n\nSEKTOR 2 (NEÓNOVÁ KUCHYŇA):\n🔥 Fritéza + 💧 Voda → TUKOVÁ OHNIVÁ GUĽA\n💣 Plynová bomba + 🟢 Hriankovač → RAKETOVÉ TORPÉDO\n🌪️ Mixér + ⚪ Kov → KOVOVÝ BEYBLADE",
-		15,
-		Color(0.95, 0.96, 1.0)
+		"Chair + Extinguisher      -> TURBO ROCKET DRIFT\nMicrowave + Metal Bin     -> PLASMA BOMB (DING!)\nToaster + Fridge/Water    -> 10,000V ELECTROSHOCK\nSpeaker + Microwave       -> SONIC PLASMA WAVE\n4K TV + Fridge/Water      -> SHORT-CIRCUIT BLAST\nDeep Fryer + Water        -> GREASE FIREBALL\nGas Canister + Toaster    -> ROCKET TORPEDO\nBlender / Washer + Metal  -> METAL BEYBLADE\n\nNEW: Aim RMB at a Security Robot to HIJACK its gun for 5s!",
+		14,
+		Color(0.92, 0.95, 0.98)
 	)
 	combo_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	c2.add_child(combo_txt)
@@ -221,11 +219,11 @@ func _build_briefing_panel() -> void:
 	btns.add_theme_constant_override("separation", 16)
 	vb.add_child(btns)
 
-	var back_btn := _make_btn("← SPÄŤ DO MENU")
+	var back_btn := _make_btn("BACK")
 	back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back_btn.pressed.connect(func(): show_screen(Screen.MAIN))
 
-	var go_btn := _make_btn("⚡ ROZBIŤ KANCELÁRIU! (ŠTART)", Color(0.14, 0.96, 1.0), true)
+	var go_btn := _make_btn("START BREACH", Color(0.14, 0.94, 1.0), true)
 	go_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go_btn.pressed.connect(func():
 		show_screen(Screen.NONE)
@@ -239,42 +237,42 @@ func _build_briefing_panel() -> void:
 func _build_pause_panel() -> void:
 	_pause_panel = PanelContainer.new()
 	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_pause_panel.offset_left = -220
-	_pause_panel.offset_right = 220
-	_pause_panel.offset_top = -215
-	_pause_panel.offset_bottom = 215
-	_pause_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.12, 0.95, 1.0)))
+	_pause_panel.offset_left = -215
+	_pause_panel.offset_right = 215
+	_pause_panel.offset_top = -205
+	_pause_panel.offset_bottom = 205
+	_pause_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.14, 0.94, 1.0)))
 	add_child(_pause_panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 11)
+	vb.add_theme_constant_override("separation", 10)
 	_pause_panel.add_child(vb)
 
-	var h := _make_lbl("⏸️ PAUZA", 34, Color(0.14, 0.96, 1.0))
+	var h := _make_lbl("PAUSED", 30, Color(0.14, 0.94, 1.0))
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(h)
 
-	var res_btn := _make_btn("▶ POKRAČOVAŤ", Color(0.14, 0.96, 1.0), true)
+	var res_btn := _make_btn("RESUME", Color(0.14, 0.94, 1.0), true)
 	res_btn.pressed.connect(func():
 		show_screen(Screen.NONE)
 		emit_signal("resume_game_requested")
 	)
-	var rst_btn := _make_btn("🔄 REŠTART SEKTORA [R]")
+	var rst_btn := _make_btn("RESTART SECTOR [R]")
 	rst_btn.pressed.connect(func():
 		show_screen(Screen.NONE)
 		emit_signal("restart_game_requested")
 	)
-	var hlp_btn := _make_btn("📖 NÁPOVEDA & KOMBÁ")
+	var hlp_btn := _make_btn("CONTROLS & COMBOS")
 	hlp_btn.pressed.connect(func():
 		_return_screen = Screen.PAUSE
 		show_screen(Screen.HELP)
 	)
-	var set_btn := _make_btn("⚙️ NASTAVENIA")
+	var set_btn := _make_btn("SETTINGS")
 	set_btn.pressed.connect(func():
 		_return_screen = Screen.PAUSE
 		show_screen(Screen.SETTINGS)
 	)
-	var menu_btn := _make_btn("🏠 HLAVNÉ MENU", Color(1.0, 0.42, 0.16))
+	var menu_btn := _make_btn("MAIN MENU", Color(1.0, 0.42, 0.16))
 	menu_btn.pressed.connect(func():
 		emit_signal("main_menu_requested")
 		show_screen(Screen.MAIN)
@@ -290,39 +288,41 @@ func _build_pause_panel() -> void:
 func _build_help_panel() -> void:
 	_help_panel = PanelContainer.new()
 	_help_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_help_panel.offset_left = -390
-	_help_panel.offset_right = 390
+	_help_panel.offset_left = -395
+	_help_panel.offset_right = 395
 	_help_panel.offset_top = -255
 	_help_panel.offset_bottom = 255
-	_help_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.14, 0.96, 1.0)))
+	_help_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.14, 0.94, 1.0)))
 	add_child(_help_panel)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	_help_panel.add_child(vb)
 
-	var h := _make_lbl("📖 OVLÁDANIE & ENCYKLOPÉDIA ZAKÁZANÝCH KOMB", 24, Color(1.0, 0.86, 0.12))
+	var h := _make_lbl("TACTICAL MANUAL  //  19 PROPS & 10 FORBIDDEN COMBOS", 22, Color(1.0, 0.86, 0.14))
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(h)
 
 	var info := _make_lbl(
-		"OVLÁDANIE:\n" +
-		"• WASD + Space: Pohyb a skok   • V: Prepnutie 1st / 3rd Person kamery\n" +
-		"• RMB (drž & pusť): Slow-Mo zameranie + 3D grapple skok do predmetu (starý letí ako projektil!)\n" +
-		"• E / Shift: Magneticky prilep 2. predmet na pravý bok (Zlatý diamant = Zakázané kombo!)\n" +
-		"• LMB: Špeciálna akcia predmetu / komba   • F: Hoď predmet   • R: Instant reštart\n\n" +
-		"ZAKÁZANÉ KOMBÁ (SEKTOR 1 — KANCELÁRIA):\n" +
-		"1. 🟡 Stolička + 🔴 Hasičák = TURBO ROCKET DRIFT (extrémny boost a prerážanie stien)\n" +
-		"2. 🔵 Mikrovlnka + ⚪ Kovový kôš = PLAZMOVÁ MIKROVLNKA (masívny DING! výbuch v okruhu 9 m)\n" +
-		"3. 🟢 Hriankovač + 💧 Automat na vodu = ELEKTROŠOKOVÝ KÚPEĽ (10,000V blesk + mega skok)\n\n" +
-		"VERTIKÁLNY TIP: Hriankovač ťa vystrelí priamo hore na 2./3. podlažie, alebo podrž RMB na predmet na hornej hrane a preskoč tam priamo vzduchom!",
-		15,
-		Color(0.93, 0.96, 1.0)
+		"ROBOT HIJACKING: Hold [RMB] and lock onto any Security Robot -> Release to hijack its plasma rifle for 5 seconds! Press [F] or wait for overload to detonate the robot.\n\n" +
+		"ALL 10 FORBIDDEN COMBOS (Snap 2nd prop with [E]):\n" +
+		"01. Chair + Extinguisher      = TURBO ROCKET DRIFT\n" +
+		"02. Microwave + Metal Bin     = PLASMA MICROWAVE (9m blast)\n" +
+		"03. Toaster + Fridge/Water    = 10,000V ELECTROSHOCK\n" +
+		"04. Speaker + Microwave       = SONIC PLASMA WAVE\n" +
+		"05. 4K TV + Fridge/Water      = SHORT-CIRCUIT BLAST\n" +
+		"06. Floor Lamp + Extinguisher = FLASHBANG SMOKE\n" +
+		"07. Deep Fryer + Fridge/Water = GREASE FIREBALL\n" +
+		"08. Gas Canister + Toaster    = ROCKET TORPEDO\n" +
+		"09. Blender + Metal Bin       = METAL BEYBLADE\n" +
+		"10. Washer + Metal Bin        = CENTRIFUGE CANNON",
+		14,
+		Color(0.90, 0.94, 0.98)
 	)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(info)
 
-	var back := _make_btn("← SPÄŤ", Color(0.14, 0.96, 1.0), true)
+	var back := _make_btn("BACK", Color(0.14, 0.94, 1.0), true)
 	back.pressed.connect(func(): show_screen(_return_screen))
 	vb.add_child(back)
 
@@ -334,19 +334,18 @@ func _build_settings_panel() -> void:
 	_settings_panel.offset_right = 310
 	_settings_panel.offset_top = -235
 	_settings_panel.offset_bottom = 235
-	_settings_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.14, 0.96, 1.0)))
+	_settings_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.14, 0.94, 1.0)))
 	add_child(_settings_panel)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	_settings_panel.add_child(vb)
 
-	var h := _make_lbl("⚙️ NASTAVENIA", 28, Color(0.14, 0.96, 1.0))
+	var h := _make_lbl("SETTINGS", 26, Color(0.14, 0.94, 1.0))
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(h)
 
-	# Mouse sensitivity slider
-	_sens_value_lbl = _make_lbl("Citlivosť myši: 1.00x", 16)
+	_sens_value_lbl = _make_lbl("Mouse Sensitivity: 1.00x", 15)
 	var sens_sl := HSlider.new()
 	sens_sl.min_value = 0.4
 	sens_sl.max_value = 2.4
@@ -354,13 +353,12 @@ func _build_settings_panel() -> void:
 	sens_sl.value = GameManager.mouse_sensitivity
 	sens_sl.value_changed.connect(func(v: float):
 		GameManager.mouse_sensitivity = v
-		_sens_value_lbl.text = "Citlivosť myši: %.2fx" % v
+		_sens_value_lbl.text = "Mouse Sensitivity: %.2fx" % v
 	)
 	vb.add_child(_sens_value_lbl)
 	vb.add_child(sens_sl)
 
-	# Music volume slider
-	_music_value_lbl = _make_lbl("Hlasitosť hudby: 80%", 16)
+	_music_value_lbl = _make_lbl("Music Volume: 80%", 15)
 	var mus_sl := HSlider.new()
 	mus_sl.min_value = 0.0
 	mus_sl.max_value = 1.0
@@ -368,13 +366,12 @@ func _build_settings_panel() -> void:
 	mus_sl.value = 0.8
 	mus_sl.value_changed.connect(func(v: float):
 		AudioFX.set_music_volume(v)
-		_music_value_lbl.text = "Hlasitosť hudby: %d%%" % int(round(v * 100.0))
+		_music_value_lbl.text = "Music Volume: %d%%" % int(round(v * 100.0))
 	)
 	vb.add_child(_music_value_lbl)
 	vb.add_child(mus_sl)
 
-	# SFX volume slider
-	_sfx_value_lbl = _make_lbl("Hlasitosť SFX: 90%", 16)
+	_sfx_value_lbl = _make_lbl("SFX Volume: 90%", 15)
 	var sfx_sl := HSlider.new()
 	sfx_sl.min_value = 0.0
 	sfx_sl.max_value = 1.0
@@ -382,18 +379,17 @@ func _build_settings_panel() -> void:
 	sfx_sl.value = 0.9
 	sfx_sl.value_changed.connect(func(v: float):
 		AudioFX.set_sfx_volume(v)
-		_sfx_value_lbl.text = "Hlasitosť SFX: %d%%" % int(round(v * 100.0))
+		_sfx_value_lbl.text = "SFX Volume: %d%%" % int(round(v * 100.0))
 	)
 	vb.add_child(_sfx_value_lbl)
 	vb.add_child(sfx_sl)
 
-	# Graphics Quality Preset
-	vb.add_child(_make_lbl("Kvalita grafiky (Odrazy SSR / SSIL / Hmla):", 16, Color(1.0, 0.86, 0.14)))
+	vb.add_child(_make_lbl("Graphics Preset (SSR Reflections / SSIL / Volumetric Fog):", 15, Color(1.0, 0.84, 0.14)))
 	var gfx_row := HBoxContainer.new()
 	gfx_row.add_theme_constant_override("separation", 10)
 	vb.add_child(gfx_row)
 
-	var names := ["NÍZKA (FPS)", "STREDNÁ", "VYSOKÁ (ULTRA)"]
+	var names := ["LOW (FPS)", "MEDIUM", "ULTRA"]
 	_gfx_buttons.clear()
 	for i in range(3):
 		var b := _make_btn(names[i])
@@ -408,7 +404,7 @@ func _build_settings_panel() -> void:
 		_gfx_buttons.append(b)
 	_refresh_gfx_buttons()
 
-	var back := _make_btn("← ULOŽIŤ & SPÄŤ", Color(0.14, 0.96, 1.0), true)
+	var back := _make_btn("APPLY & BACK", Color(0.14, 0.94, 1.0), true)
 	back.pressed.connect(func(): show_screen(_return_screen))
 	vb.add_child(back)
 
@@ -416,4 +412,4 @@ func _build_settings_panel() -> void:
 func _refresh_gfx_buttons() -> void:
 	for i in range(_gfx_buttons.size()):
 		var active := (i == GameManager.graphics_quality)
-		_gfx_buttons[i].modulate = Color(1.0, 0.92, 0.25) if active else Color(0.75, 0.80, 0.88)
+		_gfx_buttons[i].modulate = Color(1.0, 0.90, 0.22) if active else Color(0.70, 0.76, 0.85)

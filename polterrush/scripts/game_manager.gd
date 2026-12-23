@@ -2,7 +2,7 @@ extends Node
 
 signal stats_changed
 signal combo_discovered(combo_id: String, combo_name: String)
-signal kill_cam_requested(target_pos: Vector3, label_text: String)
+signal finale_kill_cam_requested(corpse_node: Node3D, fallback_pos: Vector3, label_text: String)
 signal boss_status_changed(boss_name: String, hp: int, max_hp: int)
 signal boss_defeated
 signal vault_claimed(part_id: String, part_name: String, ability_desc: String)
@@ -109,7 +109,7 @@ func add_damage(amount: int, reason: String) -> void:
 	emit_signal("stats_changed")
 
 
-func register_kill(enemy_name: String, weapon_desc: String, world_pos: Vector3, speed_kmh: float, is_forbidden_combo: bool = false, is_boss: bool = false) -> void:
+func register_kill(enemy_name: String, weapon_desc: String, world_pos: Vector3, speed_kmh: float, is_forbidden_combo: bool = false, is_boss: bool = false, corpse_node: Node3D = null) -> void:
 	if is_floor_complete:
 		return
 	enemies_remaining = maxi(0, enemies_remaining - 1)
@@ -136,9 +136,10 @@ func register_kill(enemy_name: String, weapon_desc: String, world_pos: Vector3, 
 
 	AudioFX.set_hype_level(clampf(float(combo_count) / 4.0, 0.0, 1.0))
 
-	if is_boss or is_forbidden_combo or speed_kmh >= 34.0:
-		var tag := "MINI-BOSS ZNIČENÝ!" if is_boss else ("FORBIDDEN KILL!" if is_forbidden_combo else "WIPEOUT!")
-		emit_signal("kill_cam_requested", world_pos, tag)
+	# GOD-TIER 21:9 SLOW-MO KILL-CAM ONLY ON LAST ENEMY OR MINI-BOSS (never annoying during fast combat!)
+	if is_boss or enemies_remaining == 0:
+		var tag := "MINI-BOSS ELIMINATED" if is_boss else "SECTOR FINALE"
+		emit_signal("finale_kill_cam_requested", corpse_node, world_pos, tag)
 
 	if is_boss:
 		boss_alive = false
@@ -153,6 +154,8 @@ func update_boss_bar(boss_name: String, hp: int, max_hp: int) -> void:
 
 
 func _capture_kill_snapshot() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var vp := get_viewport()
 	if vp == null:
 		return
@@ -202,7 +205,6 @@ func claim_soul_part(part_id: String, part_name: String, ability_desc: String, w
 	add_damage(15000, "Zničená vitrína duše B.O.O. (" + part_name + ")")
 	if best_kill_snapshot == null:
 		call_deferred("_capture_kill_snapshot")
-	emit_signal("kill_cam_requested", world_pos, part_name)
 	emit_signal("vault_claimed", part_id, part_name, ability_desc)
 	emit_signal("stats_changed")
 

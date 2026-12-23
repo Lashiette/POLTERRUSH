@@ -4,19 +4,11 @@ extends CharacterBody3D
 @export var hunter_type: String = "sweeper" # "sweeper", "sniper", "boss_shield", "boss_pyro"
 
 const GRAVITY: float = 24.0
-const PANIC_LINES: Array[String] = [
-	"LIETAJÚCA STOLIČKA?!",
-	"ZAVOLAJTE ŠÉFA!!",
-	"KTO ZAPOL MIKROVLNKU?!",
-	"MOJA KÁVA!!",
-	"ON LIETA!!",
-	"TOTO NIE JE V ZMLUVE!!",
-]
 
 var is_boss: bool = false
 var hp: int = 1
 var max_hp: int = 1
-var display_name: String = "Vysávač B.O.O."
+var display_name: String = "B.O.O. SECURITY BOT"
 
 var _is_dead: bool = false
 var _visual: Node3D
@@ -30,34 +22,33 @@ var _aim_timer: float = 0.0
 var _shot_cooldown: float = 1.2
 var _hit_cooldown: float = 0.0
 var _hurt_invuln: float = 0.0
-var _shouted: bool = false
 
 
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = 16 # Layer 5: Enemies
-	collision_mask = 1 | 2 | 16
+	collision_mask = 1 | 2 | 16 | 64
 
 	is_boss = hunter_type.begins_with("boss")
 	match hunter_type:
 		"sweeper":
-			display_name = "Vysávač B.O.O."
+			display_name = "B.O.O. DRONE UNIT"
 			max_hp = 1
 		"sniper":
-			display_name = "Taser Ostreľovač"
+			display_name = "B.O.O. HEAVY ENFORCER"
 			max_hp = 1
 		"boss_shield":
-			display_name = "MINI-BOSS: MANAŽÉR EXORCIZMU (UV ŠTÍT)"
+			display_name = "UNIT-01: UV SHIELD MECH"
 			max_hp = 3
 		"boss_pyro":
-			display_name = "MINI-BOSS: ŠÉFKUCHÁR PYRO-DEZINFEKTOR"
+			display_name = "UNIT-02: PYRO MECH"
 			max_hp = 4
 	hp = max_hp
 
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.72 if is_boss else 0.45
-	cap.height = 2.45 if is_boss else 1.88
+	cap.radius = 0.82 if is_boss else 0.48
+	cap.height = 2.65 if is_boss else 2.0
 	col.shape = cap
 	col.position = Vector3(0, cap.height * 0.5, 0)
 	add_child(col)
@@ -65,7 +56,7 @@ func _ready() -> void:
 	_visual = PropFactory.build_hunter_visual(hunter_type)
 	add_child(_visual)
 	_anim_player = _find_anim_player(_visual)
-	_play_anim("idle")
+	_play_semantic_anim("idle")
 
 	if hunter_type == "sniper":
 		_build_laser()
@@ -85,12 +76,23 @@ func _find_anim_player(node: Node) -> AnimationPlayer:
 	return null
 
 
-func _play_anim(anim_name: String) -> void:
-	if _anim_player == null or _current_anim == anim_name:
+func _play_semantic_anim(kind: String) -> void:
+	if _anim_player == null:
 		return
-	if _anim_player.has_animation(anim_name):
-		_current_anim = anim_name
-		_anim_player.play(anim_name, 0.14)
+	var candidates: Array[String] = []
+	match kind:
+		"idle": candidates = ["CharacterArmature|Idle", "Idle"]
+		"run": candidates = ["CharacterArmature|Run", "Run", "CharacterArmature|Walk", "Walk"]
+		"walk": candidates = ["CharacterArmature|Walk", "Walk"]
+		"shoot": candidates = ["CharacterArmature|Shoot", "Shoot", "CharacterArmature|Attack"]
+		"hit": candidates = ["HitRecieve_1", "CharacterArmature|Attack"]
+		"death": candidates = ["CharacterArmature|Death", "Death"]
+	for c in candidates:
+		if _anim_player.has_animation(c):
+			if _current_anim != c:
+				_current_anim = c
+				_anim_player.play(c, 0.14)
+			return
 
 
 func _build_laser() -> void:
@@ -101,10 +103,10 @@ func _build_laser() -> void:
 	cm.height = 1.0
 	_laser_mesh.mesh = cm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.08, 0.16, 0.9)
+	mat.albedo_color = Color(1.0, 0.08, 0.16, 0.92)
 	mat.emission_enabled = true
 	mat.emission = Color(1.0, 0.08, 0.16)
-	mat.emission_energy_multiplier = 4.5
+	mat.emission_energy_multiplier = 4.8
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_laser_mesh.material_override = mat
@@ -117,18 +119,18 @@ func _build_vacuum_cone() -> void:
 	_vacuum_cone = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.14
-	cm.bottom_radius = 1.6 if is_boss else 1.3
+	cm.bottom_radius = 1.65 if is_boss else 1.25
 	cm.height = 6.2 if is_boss else 5.2
 	_vacuum_cone.mesh = cm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.45, 0.08, 0.24)
+	mat.albedo_color = Color(1.0, 0.42, 0.06, 0.22)
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.45, 0.08)
+	mat.emission = Color(1.0, 0.42, 0.06)
 	mat.emission_energy_multiplier = 2.0
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_vacuum_cone.material_override = mat
-	_vacuum_cone.position = Vector3(0.45, 1.25 if is_boss else 1.05, -3.4)
+	_vacuum_cone.position = Vector3(0.45, 1.35 if is_boss else 1.10, -3.4)
 	_vacuum_cone.rotation_degrees = Vector3(90, 0, 0)
 	_vacuum_cone.visible = false
 	add_child(_vacuum_cone)
@@ -137,9 +139,9 @@ func _build_vacuum_cone() -> void:
 func _build_flame_cone() -> void:
 	_flame_cone = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.20
-	cm.bottom_radius = 2.1
-	cm.height = 7.5
+	cm.top_radius = 0.22
+	cm.bottom_radius = 2.15
+	cm.height = 7.6
 	_flame_cone.mesh = cm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(1.0, 0.30, 0.04, 0.36)
@@ -149,7 +151,7 @@ func _build_flame_cone() -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flame_cone.material_override = mat
-	_flame_cone.position = Vector3(0.55, 1.35, -4.1)
+	_flame_cone.position = Vector3(0.55, 1.45, -4.1)
 	_flame_cone.rotation_degrees = Vector3(90, 0, 0)
 	_flame_cone.visible = false
 	add_child(_flame_cone)
@@ -169,12 +171,12 @@ func _physics_process(delta: float) -> void:
 	var players := get_tree().get_nodes_in_group("player")
 	if players.is_empty():
 		move_and_slide()
-		_play_anim("idle")
+		_play_semantic_anim("idle")
 		return
 	var player := players[0] as PlayerController
 	if player == null or player.is_dead:
 		_hide_fx()
-		_play_anim("idle")
+		_play_semantic_anim("idle")
 		return
 
 	var to_player := player.global_position - global_position
@@ -182,34 +184,21 @@ func _physics_process(delta: float) -> void:
 	var flat_to := Vector3(to_player.x, 0.0, to_player.z)
 	var dist := flat_to.length()
 
-	# Tactical floor-based aggro! Gives players breathing room to search for combos!
 	var aggro_range := 22.0 if is_boss else 16.5
 	var vertical_range := 5.8 if is_boss else 4.2
-	var in_zone := (dist < aggro_range) and (dy < vertical_range)
-
-	if not in_zone:
+	if dist >= aggro_range or dy >= vertical_range:
 		velocity.x = lerpf(velocity.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 		velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 		_hide_fx()
-		_play_anim("idle")
+		_play_semantic_anim("idle")
 		move_and_slide()
 		return
 
 	if is_boss:
 		GameManager.update_boss_bar(display_name, hp, max_hp)
 
-	# Panic comic bubble when spotting the player!
-	if not _shouted and dist < 12.0:
-		_shouted = true
-		if is_boss:
-			var b_line := "MOJ UV ŠTÍT NEPRERAZÍŠ!" if hunter_type == "boss_shield" else "UPEČIEM ŤA NA POPOL!!"
-			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.9, 0), b_line, Color(1.0, 0.52, 0.10), 76)
-		elif randf() < 0.55:
-			var line: String = PANIC_LINES[randi() % PANIC_LINES.size()]
-			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.3, 0), line, Color(1.0, 0.92, 0.45), 54)
-
 	if dist > 0.2:
-		var turn_speed := 3.2 if hunter_type == "boss_shield" else 6.5 # Boss shield turns slower so player can flank/fly over!
+		var turn_speed := 3.2 if hunter_type == "boss_shield" else 6.5
 		var target_yaw := atan2(-flat_to.x, -flat_to.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(delta * turn_speed, 0.0, 1.0))
 
@@ -236,42 +225,42 @@ func _hide_fx() -> void:
 func _process_sweeper(player: PlayerController, flat_to: Vector3, dist: float, delta: float) -> void:
 	var has_los := _has_line_of_sight(player)
 	var move_spd := 4.6 if is_boss else 5.6
-	if dist > 2.4 and has_los:
+	if dist > 2.5 and has_los:
 		var dir := flat_to.normalized()
 		velocity.x = lerpf(velocity.x, dir.x * move_spd, clampf(delta * 6.0, 0.0, 1.0))
 		velocity.z = lerpf(velocity.z, dir.z * move_spd, clampf(delta * 6.0, 0.0, 1.0))
-		_play_anim("sprint" if not is_boss else "walk")
+		_play_semantic_anim("run" if not is_boss else "walk")
 	else:
 		velocity.x = lerpf(velocity.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 		velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-		_play_anim("holding-right-shoot")
+		_play_semantic_anim("shoot")
 
 	if dist < (9.5 if is_boss else 8.0) and has_los:
 		_vacuum_cone.visible = true
 		var pull_dir := (global_position - player.global_position).normalized()
 		player.apply_vacuum_pull(pull_dir * (18.0 if is_boss else 14.5), delta)
-		if dist < (2.1 if is_boss else 1.55) and _hit_cooldown <= 0.0:
+		if dist < (2.2 if is_boss else 1.55) and _hit_cooldown <= 0.0:
 			_hit_cooldown = 1.15
-			player.take_enemy_hit("Vysatý: " + display_name, -pull_dir)
+			player.take_enemy_hit("ZASAH: " + display_name, -pull_dir)
 	else:
 		_vacuum_cone.visible = false
 
 
-func _process_sniper(player: PlayerController, flat_to: Vector3, dist: float, delta: float) -> void:
+func _process_sniper(player: PlayerController, flat_to: Vector3, _dist: float, delta: float) -> void:
 	velocity.x = lerpf(velocity.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 
 	if _shot_cooldown > 0.0:
 		_shot_cooldown -= delta
 		_laser_mesh.visible = false
-		_play_anim("holding-right")
+		_play_semantic_anim("idle")
 		return
 
 	var has_los := _has_line_of_sight(player)
 	if has_los:
-		_play_anim("holding-right-shoot")
+		_play_semantic_anim("shoot")
 		_aim_timer += delta
-		var start := global_position + Vector3(0, 1.25, 0)
+		var start := global_position + Vector3(0, 1.35, 0)
 		var end := player.global_position + Vector3(0, 0.85, 0)
 		_update_laser_transform(start, end)
 		_laser_mesh.visible = true
@@ -284,11 +273,11 @@ func _process_sniper(player: PlayerController, flat_to: Vector3, dist: float, de
 			_laser_mesh.visible = false
 			AudioFX.play_sfx("zap", 0.12, -2.0)
 			if _has_line_of_sight(player):
-				player.take_enemy_hit("Zasiahnutý Taser Ostreľovačom", flat_to.normalized())
+				player.take_enemy_hit("ZASAH: HEAVY ENFORCER", flat_to.normalized())
 	else:
 		_aim_timer = maxf(0.0, _aim_timer - delta * 2.0)
 		_laser_mesh.visible = false
-		_play_anim("idle")
+		_play_semantic_anim("idle")
 
 
 func _process_pyro_boss(player: PlayerController, flat_to: Vector3, dist: float, delta: float) -> void:
@@ -297,11 +286,11 @@ func _process_pyro_boss(player: PlayerController, flat_to: Vector3, dist: float,
 		var dir := flat_to.normalized()
 		velocity.x = lerpf(velocity.x, dir.x * 5.2, clampf(delta * 5.0, 0.0, 1.0))
 		velocity.z = lerpf(velocity.z, dir.z * 5.2, clampf(delta * 5.0, 0.0, 1.0))
-		_play_anim("walk")
+		_play_semantic_anim("walk")
 	else:
 		velocity.x = lerpf(velocity.x, 0.0, clampf(delta * 7.0, 0.0, 1.0))
 		velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 7.0, 0.0, 1.0))
-		_play_anim("holding-right-shoot")
+		_play_semantic_anim("shoot")
 
 	_aim_timer += delta
 	var firing := fmod(_aim_timer, 3.2) < 1.35 and dist < 8.8 and has_los
@@ -311,7 +300,7 @@ func _process_pyro_boss(player: PlayerController, flat_to: Vector3, dist: float,
 		if fwd.dot(flat_to.normalized()) > 0.65:
 			_hit_cooldown = 0.95
 			AudioFX.play_sfx("hiss", 0.1, 1.5)
-			player.take_enemy_hit("Upečený Šéfkuchárom Pyro-Dezinfektorom", flat_to.normalized())
+			player.take_enemy_hit("ZASAH: PYRO MECH", flat_to.normalized())
 
 
 func _update_laser_transform(start: Vector3, end: Vector3) -> void:
@@ -332,19 +321,33 @@ func _has_line_of_sight(player: PlayerController) -> bool:
 	return hit.is_empty()
 
 
+func can_be_hijacked() -> bool:
+	return (not _is_dead) and (not is_boss)
+
+
+func consume_for_hijack() -> void:
+	if _is_dead:
+		return
+	_is_dead = true
+	_hide_fx()
+	# Robot counts as neutralized when hijacked (and later self-destructs!)
+	GameManager.enemies_remaining = maxi(0, GameManager.enemies_remaining - 1)
+	GameManager.emit_signal("stats_changed")
+	queue_free()
+
+
 func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, is_forbidden_combo: bool = false, attacker_pos: Vector3 = Vector3.ZERO) -> void:
 	if _is_dead or _hurt_invuln > 0.0:
 		return
 
-	# Boss Shield Mechanic: frontal non-combo hits bounce off the glowing UV Shield!
 	if hunter_type == "boss_shield" and not is_forbidden_combo and attacker_pos != Vector3.ZERO:
 		var fwd := -global_transform.basis.z
 		var to_atk := (attacker_pos - global_position)
 		var flat_atk := Vector3(to_atk.x, 0.0, to_atk.z).normalized()
 		if fwd.dot(flat_atk) > 0.42 and to_atk.y < 2.2:
 			AudioFX.play_sfx("shield", 0.08, 2.5)
-			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.5, 0), "🛡️ UV ŠTÍT! OBLEŤ MA ALEBO KOMBO!", Color(1.0, 0.52, 0.08), 86)
-			FxSpawner.spawn_puff(get_tree().current_scene, global_position + fwd * 1.1 + Vector3(0, 1.3, 0), Color(1.0, 0.45, 0.05), 6, 0.85)
+			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.7, 0), "UV SHIELD BLOCKED - FLANK OR COMBO", Color(1.0, 0.52, 0.08), 80)
+			FxSpawner.spawn_puff(get_tree().current_scene, global_position + fwd * 1.2 + Vector3(0, 1.4, 0), Color(1.0, 0.45, 0.05), 6, 0.85)
 			_hurt_invuln = 0.25
 			return
 
@@ -354,46 +357,89 @@ func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, 
 		_hurt_invuln = 0.40
 		AudioFX.play_sfx("explosion" if is_forbidden_combo else "bonk", 0.08, 2.0)
 		FxSpawner.spawn_puff(get_tree().current_scene, global_position + Vector3(0, 1.5, 0), Color(1.0, 0.85, 0.14), 8, 1.1)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.7, 0), "ZÁSAH! BOSS HP: %d/%d" % [hp, max_hp], Color(1.0, 0.86, 0.14), 96)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.9, 0), "ARMOR HIT  %d/%d" % [hp, max_hp], Color(1.0, 0.86, 0.14), 92)
 		GameManager.update_boss_bar(display_name, hp, max_hp)
+		_play_semantic_anim("hit")
 		velocity += knock_vel.normalized() * 10.0 + Vector3(0, 3.0, 0)
 		return
 
 	_is_dead = true
 	_hide_fx()
-	GameManager.register_kill(display_name, weapon_desc, global_position, speed_kmh, is_forbidden_combo, is_boss)
+
+	# Cinema Glass-Launch Bias: On Finale/Boss kill, steer trajectory straight through nearest glass pane!
+	var final_knock := knock_vel
+	var is_finale := is_boss or (GameManager.enemies_remaining <= 1)
+	if is_finale:
+		var best_glass := _find_nearest_glass(24.0)
+		if best_glass != null:
+			var to_g := (best_glass.global_position - global_position).normalized()
+			final_knock = (to_g * 0.85 + Vector3(0, 0.22, 0)).normalized() * 36.0
+		else:
+			final_knock = (knock_vel.normalized() + Vector3(0, 0.35, 0)).normalized() * 32.0
+
+	FxSpawner.spawn_robot_explosion(get_tree().current_scene, global_position + Vector3(0, 1.2, 0), final_knock, is_boss)
+	var corpse := _spawn_flying_corpse(final_knock)
+	GameManager.register_kill(display_name, weapon_desc, global_position, speed_kmh, is_forbidden_combo, is_boss, corpse)
 	if is_boss:
 		AudioFX.play_sfx("explosion", 0.04, 3.5)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.0, 0), "🏆 MINI-BOSS PORAZENÝ! VITRÍNA ODOMKNUTÁ!", Color(1.0, 0.90, 0.14), 118)
-	_spawn_flying_corpse(knock_vel)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.1, 0), "MECH DESTROYED - VAULT UNLOCKED", Color(1.0, 0.90, 0.14), 110)
 	queue_free()
 
 
-func _spawn_flying_corpse(knock_vel: Vector3) -> void:
+func _find_nearest_glass(max_dist: float) -> Node3D:
+	var best: Node3D = null
+	var best_d := max_dist
+	for g in get_tree().get_nodes_in_group("glass"):
+		if is_instance_valid(g) and g is Node3D:
+			var gn := g as Node3D
+			var d := global_position.distance_to(gn.global_position)
+			if d < best_d and absf(gn.global_position.y - global_position.y) < 4.5:
+				best_d = d
+				best = gn
+	return best
+
+
+func _spawn_flying_corpse(knock_vel: Vector3) -> RigidBody3D:
 	var root := get_tree().current_scene
 	if root == null:
-		return
+		return null
 	var corpse := RigidBody3D.new()
-	corpse.collision_layer = 32
+	corpse.collision_layer = 32 # Projectiles — lets flying robot SMASH STRAIGHT THROUGH GLASS in slow-mo!
 	corpse.collision_mask = 1 | 2
-	corpse.mass = 1.6
+	corpse.contact_monitor = true
+	corpse.max_contacts_reported = 4
+	corpse.continuous_cd = true
+	corpse.mass = 2.0
+
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.45
-	cap.height = 1.65
+	cap.radius = 0.55 if is_boss else 0.42
+	cap.height = 2.0 if is_boss else 1.65
 	col.shape = cap
-	col.position = Vector3(0, 0.9, 0)
+	col.position = Vector3(0, 1.0, 0)
 	corpse.add_child(col)
+
 	var vis := PropFactory.build_hunter_visual(hunter_type)
 	var ap := _find_anim_player(vis)
-	if ap != null and ap.has_animation("die"):
-		ap.play("die")
+	if ap != null:
+		for dn in ["CharacterArmature|Death", "Death"]:
+			if ap.has_animation(dn):
+				ap.play(dn)
+				break
 	corpse.add_child(vis)
 	root.add_child(corpse)
-	corpse.global_position = global_position + Vector3(0, 0.25, 0)
+	corpse.global_position = global_position + Vector3(0, 0.3, 0)
 	corpse.rotation = rotation
 	corpse.linear_velocity = knock_vel
-	corpse.angular_velocity = Vector3(randf_range(-16, 16), randf_range(-16, 16), randf_range(-16, 16))
+	corpse.angular_velocity = Vector3(randf_range(-12, 12), randf_range(-12, 12), randf_range(-12, 12))
+
+	# Flying robot corpse shatters ANY glass wall or exterior skyscraper window it slams into!
+	corpse.body_entered.connect(func(body: Node):
+		if body.has_method("shatter"):
+			body.shatter(corpse.global_position, corpse.linear_velocity.normalized())
+	)
+
 	var tw := corpse.create_tween()
-	tw.tween_interval(4.5)
+	tw.tween_interval(5.5)
 	tw.tween_callback(corpse.queue_free)
+	return corpse

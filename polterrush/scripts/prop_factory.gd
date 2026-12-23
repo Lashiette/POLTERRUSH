@@ -3,6 +3,7 @@ extends RefCounted
 
 static var _outline_shader: Shader = null
 static var _cel_rim_shader: Shader = null
+static var _holo_shader: Shader = null
 static var _scene_cache: Dictionary = {}
 
 const PROP_GLBS: Dictionary = {
@@ -11,12 +12,22 @@ const PROP_GLBS: Dictionary = {
 	"toaster": {"path": "res://assets/models/toaster.glb", "height": 0.48, "rot_y": 0.0},
 	"metal_bin": {"path": "res://assets/models/trashcan.glb", "height": 0.84, "rot_y": 0.0},
 	"water_cooler": {"path": "res://assets/models/kitchenFridgeLarge.glb", "height": 1.48, "rot_y": 180.0},
+	"tv": {"path": "res://assets/models/televisionModern.glb", "height": 0.88, "rot_y": 180.0},
+	"laptop": {"path": "res://assets/models/laptop.glb", "height": 0.42, "rot_y": 180.0},
+	"sofa": {"path": "res://assets/models/loungeSofa.glb", "height": 0.98, "rot_y": 180.0},
+	"speaker": {"path": "res://assets/models/speaker.glb", "height": 1.05, "rot_y": 180.0},
+	"floor_lamp": {"path": "res://assets/models/lampRoundFloor.glb", "height": 1.55, "rot_y": 0.0},
+	"ceiling_fan": {"path": "res://assets/models/ceilingFan.glb", "height": 0.45, "rot_y": 0.0},
+	"coffee_machine": {"path": "res://assets/models/kitchenCoffeeMachine.glb", "height": 0.56, "rot_y": 180.0},
+	"radio": {"path": "res://assets/models/radio.glb", "height": 0.48, "rot_y": 180.0},
 	"deep_fryer": {"path": "res://assets/models/kitchenStoveElectric.glb", "height": 0.96, "rot_y": 180.0},
 	"blender": {"path": "res://assets/models/kitchenBlender.glb", "height": 0.64, "rot_y": 180.0},
+	"washer": {"path": "res://assets/models/washer.glb", "height": 1.05, "rot_y": 180.0},
+	"crate": {"path": "res://assets/models/cardboardBoxClosed.glb", "height": 0.72, "rot_y": 0.0},
 }
 
 
-static func _get_outline_material(width: float = 0.022, color: Color = Color(0.03, 0.04, 0.06, 1.0)) -> ShaderMaterial:
+static func _get_outline_material(width: float = 0.020, color: Color = Color(0.03, 0.04, 0.06, 1.0)) -> ShaderMaterial:
 	if _outline_shader == null:
 		_outline_shader = load("res://shaders/outline.gdshader")
 	var mat := ShaderMaterial.new()
@@ -26,15 +37,25 @@ static func _get_outline_material(width: float = 0.022, color: Color = Color(0.0
 	return mat
 
 
+static func make_hologram_material(col: Color, opacity: float = 0.78) -> ShaderMaterial:
+	if _holo_shader == null:
+		_holo_shader = load("res://shaders/hologram.gdshader")
+	var mat := ShaderMaterial.new()
+	mat.shader = _holo_shader
+	mat.set_shader_parameter("holo_color", col)
+	mat.set_shader_parameter("opacity", opacity)
+	return mat
+
+
 static func make_toon_material(
 	albedo: Color,
-	metallic: float = 0.10,
-	roughness: float = 0.36,
+	metallic: float = 0.12,
+	roughness: float = 0.34,
 	emission: Color = Color.BLACK,
 	emission_energy: float = 0.0,
-	outline_width: float = 0.022,
-	rim_color: Color = Color(0.25, 0.94, 1.0),
-	rim_strength: float = 0.65
+	outline_width: float = 0.020,
+	rim_color: Color = Color(0.22, 0.92, 1.0),
+	rim_strength: float = 0.62
 ) -> Material:
 	if _cel_rim_shader == null:
 		_cel_rim_shader = load("res://shaders/cel_rim.gdshader")
@@ -66,6 +87,7 @@ static func clear_cache() -> void:
 	_scene_cache.clear()
 	_outline_shader = null
 	_cel_rim_shader = null
+	_holo_shader = null
 
 
 static func _calc_mesh_aabb(node: Node) -> AABB:
@@ -126,8 +148,8 @@ static func _apply_subtle_glow(node: Node, glow_col: Color) -> void:
 					var dup := m.duplicate() as StandardMaterial3D
 					dup.emission_enabled = true
 					dup.emission = glow_col
-					dup.emission_energy_multiplier = 0.32
-					dup.roughness = minf(dup.roughness, 0.45)
+					dup.emission_energy_multiplier = 0.24
+					dup.roughness = minf(dup.roughness, 0.42)
 					mi.set_surface_override_material(surf, dup)
 		for ch in cur.get_children():
 			stack.append(ch)
@@ -180,29 +202,26 @@ static func build_prop_visual(prop_type: String) -> Node3D:
 	var pdata := ComboSystem.get_prop(prop_type)
 	var accent: Color = pdata["color"]
 
-	# Use real sculpted CC0 Kenney GLB models for furniture & kitchen props!
 	if PROP_GLBS.has(prop_type):
 		var cfg: Dictionary = PROP_GLBS[prop_type]
 		var glb := instantiate_glb_fitted(String(cfg["path"]), float(cfg["height"]), true, float(cfg["rot_y"]), accent)
 		if glb != null:
 			root.add_child(glb)
-			# Add iconic subtle neon base-glow accent for instant visibility in Neon-Noir lighting!
 			if prop_type == "deep_fryer":
 				var oil_mat := make_toon_material(Color(1.0, 0.55, 0.08), 0.1, 0.2, Color(1.0, 0.45, 0.05), 2.4, 0.0)
 				_add_box(root, Vector3(0.62, 0.06, 0.52), Vector3(0, 0.48, 0), oil_mat)
 			elif prop_type == "water_cooler":
-				var cool_mat := make_toon_material(Color(0.14, 0.90, 1.0), 0.2, 0.1, Color(0.14, 0.90, 1.0), 2.2, 0.0)
+				var cool_mat := make_toon_material(Color(0.14, 0.90, 1.0), 0.2, 0.1, Color(0.14, 0.90, 1.0), 2.0, 0.0)
 				_add_box(root, Vector3(0.55, 0.12, 0.08), Vector3(0, 0.25, -0.34), cool_mat)
 			return root
 
-	# Stylized high-detail canisters for Fire Extinguisher & Gas Bomb
 	var dark_mat := make_toon_material(Color(0.10, 0.12, 0.16), 0.35, 0.35, Color.BLACK, 0.0, 0.018)
 	var chrome_mat := make_toon_material(Color(0.88, 0.92, 0.98), 0.82, 0.16, Color.BLACK, 0.0, 0.018)
 
 	if prop_type == "extinguisher":
-		var red := make_toon_material(Color(0.98, 0.10, 0.14), 0.35, 0.24, Color(0.98, 0.10, 0.12), 0.45, 0.022, Color(1.0, 0.5, 0.3), 1.0)
-		var label := make_toon_material(Color(0.98, 0.98, 1.0), 0.0, 0.4, Color.WHITE, 0.25, 0.0)
-		var band := make_toon_material(Color(1.0, 0.85, 0.1), 0.0, 0.35, Color(1.0, 0.82, 0.05), 0.6, 0.0)
+		var red := make_toon_material(Color(0.98, 0.10, 0.14), 0.35, 0.24, Color(0.98, 0.10, 0.12), 0.40, 0.020, Color(1.0, 0.5, 0.3), 1.0)
+		var label := make_toon_material(Color(0.98, 0.98, 1.0), 0.0, 0.4, Color.WHITE, 0.20, 0.0)
+		var band := make_toon_material(Color(1.0, 0.85, 0.1), 0.0, 0.35, Color(1.0, 0.82, 0.05), 0.5, 0.0)
 		_add_cyl(root, 0.22, 0.82, Vector3(0, 0, 0), red)
 		_add_sphere(root, 0.22, Vector3(0, 0.39, 0), red)
 		_add_cyl(root, 0.226, 0.24, Vector3(0, 0.05, 0), label)
@@ -212,8 +231,8 @@ static func build_prop_visual(prop_type: String) -> Node3D:
 		_add_cyl(root, 0.05, 0.42, Vector3(-0.24, 0.28, -0.05), dark_mat, Vector3(0, 0, 26))
 		_add_cyl(root, 0.10, 0.18, Vector3(-0.34, 0.08, -0.08), dark_mat, Vector3(0, 0, 26))
 	elif prop_type == "gas_canister":
-		var orange := make_toon_material(Color(1.0, 0.32, 0.05), 0.35, 0.25, Color(1.0, 0.28, 0.04), 0.75, 0.024, Color(1.0, 0.75, 0.2), 1.2)
-		var hazard := make_toon_material(Color(1.0, 0.88, 0.10), 0.1, 0.3, Color(1.0, 0.85, 0.10), 1.0, 0.0)
+		var orange := make_toon_material(Color(1.0, 0.32, 0.05), 0.35, 0.25, Color(1.0, 0.28, 0.04), 0.65, 0.022, Color(1.0, 0.75, 0.2), 1.2)
+		var hazard := make_toon_material(Color(1.0, 0.88, 0.10), 0.1, 0.3, Color(1.0, 0.85, 0.10), 0.9, 0.0)
 		_add_cyl(root, 0.29, 0.92, Vector3(0, 0, 0), orange)
 		_add_sphere(root, 0.29, Vector3(0, 0.44, 0), orange)
 		_add_cyl(root, 0.30, 0.12, Vector3(0, 0.16, 0), hazard)
@@ -227,40 +246,74 @@ static func build_prop_visual(prop_type: String) -> Node3D:
 
 
 static func build_decor_glb(glb_name: String, target_height: float, rot_y_deg: float = 0.0) -> Node3D:
-	var path := "res://assets/models/" + glb_name
-	return instantiate_glb_fitted(path, target_height, false, rot_y_deg)
+	return instantiate_glb_fitted("res://assets/models/" + glb_name, target_height, false, rot_y_deg)
 
 
 static func build_ghost_orb() -> Node3D:
+	# Sleek crystalline Poltergeist Energy Core (NO goofy emoji eyes!)
 	var root := Node3D.new()
-	var core := make_toon_material(Color(0.12, 0.96, 1.0), 0.0, 0.1, Color(0.12, 0.96, 1.0), 3.0, 0.028, Color(0.8, 1.0, 1.0), 1.6)
-	_add_sphere(root, 0.34, Vector3.ZERO, core)
-	var eye_mat := make_toon_material(Color(0.03, 0.03, 0.05), 0.0, 0.2, Color.BLACK, 0.0, 0.0, Color.BLACK, 0.0)
-	_add_sphere(root, 0.075, Vector3(-0.12, 0.06, -0.29), eye_mat)
-	_add_sphere(root, 0.075, Vector3(0.12, 0.06, -0.29), eye_mat)
+	var core_mat := make_hologram_material(Color(0.14, 0.96, 1.0), 0.95)
+	_add_sphere(root, 0.28, Vector3.ZERO, core_mat)
+	var ring_mat := make_toon_material(Color(0.14, 0.96, 1.0), 0.2, 0.1, Color(0.14, 0.96, 1.0), 3.2, 0.0)
+	for rot in [Vector3(45, 0, 20), Vector3(-45, 30, 0)]:
+		var mi := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.38
+		tm.outer_radius = 0.42
+		mi.mesh = tm
+		mi.material_override = ring_mat
+		mi.rotation_degrees = rot
+		root.add_child(mi)
+	return root
+
+
+static func build_humanity_hologram(has_arm: bool, has_legs: bool) -> Node3D:
+	# REAL 1.85m Adult Humanoid Silhouette (Quaternius Suit.glb) in Hologram Scanline Shader!
+	var root := Node3D.new()
+	var ps := _load_packed("res://assets/models/robots/Suit.glb")
+	if ps == null:
+		return build_ghost_orb()
+
+	var inst := ps.instantiate() as Node3D
+	root.add_child(inst)
+
+	var mat_missing := make_hologram_material(Color(1.0, 0.16, 0.22), 0.32)
+	var mat_claimed := make_hologram_material(Color(0.14, 0.96, 1.0), 0.95)
+
+	var stack: Array[Node] = [inst]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			var n := mi.name.to_lower()
+			var unlocked := false
+			if has_arm and n.contains("body"):
+				unlocked = true
+			if has_legs and (n.contains("leg") or n.contains("feet")):
+				unlocked = true
+			mi.material_override = mat_claimed if unlocked else mat_missing
+		for ch in cur.get_children():
+			stack.append(ch)
 	return root
 
 
 static func build_spectral_hand() -> Node3D:
 	var root := Node3D.new()
-	var glow := make_toon_material(Color(0.22, 0.96, 1.0), 0.15, 0.16, Color(0.16, 0.90, 1.0), 2.8, 0.02, Color(1.0, 0.92, 0.35), 1.4)
-	var core_gold := make_toon_material(Color(1.0, 0.88, 0.22), 0.2, 0.2, Color(1.0, 0.82, 0.12), 2.6, 0.015)
-
-	_add_cyl(root, 0.11, 0.24, Vector3(0, -0.26, 0), glow)
-	_add_box(root, Vector3(0.34, 0.34, 0.11), Vector3(0, 0.0, 0), glow)
-	_add_sphere(root, 0.09, Vector3(0, 0.0, -0.05), core_gold)
-
-	for fs in [{"x": -0.13, "h": 0.28, "y": 0.28}, {"x": -0.045, "h": 0.34, "y": 0.31}, {"x": 0.045, "h": 0.31, "y": 0.295}, {"x": 0.13, "h": 0.24, "y": 0.26}]:
-		_add_box(root, Vector3(0.068, float(fs["h"]), 0.072), Vector3(float(fs["x"]), float(fs["y"]), 0.0), glow)
-	_add_box(root, Vector3(0.075, 0.22, 0.075), Vector3(-0.22, 0.03, -0.02), glow, Vector3(0, 0, 38))
+	var glow := make_hologram_material(Color(0.16, 0.96, 1.0), 0.95)
+	var core_gold := make_toon_material(Color(1.0, 0.88, 0.22), 0.2, 0.2, Color(1.0, 0.82, 0.12), 2.8, 0.0)
+	_add_cyl(root, 0.10, 0.24, Vector3(0, -0.26, 0), glow)
+	_add_box(root, Vector3(0.32, 0.34, 0.10), Vector3(0, 0.0, 0), glow)
+	_add_sphere(root, 0.08, Vector3(0, 0.0, -0.05), core_gold)
+	for fs in [{"x": -0.12, "h": 0.28, "y": 0.28}, {"x": -0.04, "h": 0.34, "y": 0.31}, {"x": 0.04, "h": 0.31, "y": 0.295}, {"x": 0.12, "h": 0.24, "y": 0.26}]:
+		_add_box(root, Vector3(0.064, float(fs["h"]), 0.068), Vector3(float(fs["x"]), float(fs["y"]), 0.0), glow)
+	_add_box(root, Vector3(0.070, 0.22, 0.070), Vector3(-0.21, 0.03, -0.02), glow, Vector3(0, 0, 38))
 	return root
 
 
 static func build_spectral_legs() -> Node3D:
 	var root := Node3D.new()
-	var glow := make_toon_material(Color(0.22, 0.96, 1.0), 0.15, 0.16, Color(0.16, 0.90, 1.0), 2.8, 0.02, Color(1.0, 0.92, 0.35), 1.4)
-	var boot := make_toon_material(Color(1.0, 0.86, 0.16), 0.2, 0.2, Color(1.0, 0.82, 0.12), 2.4, 0.018)
-	# Pelvis + twin athletic glowing legs with energy boots!
+	var glow := make_hologram_material(Color(0.16, 0.96, 1.0), 0.95)
+	var boot := make_toon_material(Color(1.0, 0.86, 0.16), 0.2, 0.2, Color(1.0, 0.82, 0.12), 2.6, 0.0)
 	_add_box(root, Vector3(0.46, 0.16, 0.22), Vector3(0, 0.36, 0), glow)
 	for sx in [-0.15, 0.15]:
 		_add_cyl(root, 0.085, 0.62, Vector3(sx, 0.02, 0), glow)
@@ -268,82 +321,77 @@ static func build_spectral_legs() -> Node3D:
 	return root
 
 
-static func build_hunter_visual(hunter_type: String) -> Node3D:
-	# REAL Sculpted Rigged & Animated CC0 Kenney 3D Characters + Sci-Fi Blasters!
+static func build_hijack_gun_viewmodel() -> Node3D:
 	var root := Node3D.new()
-	root.name = "HunterVisual_" + hunter_type
+	var ps := _load_packed("res://assets/models/blasters/blaster-m.glb")
+	if ps != null:
+		var bl := ps.instantiate() as Node3D
+		bl.scale = Vector3.ONE * 1.15
+		bl.rotation_degrees = Vector3(0, 180, 0)
+		root.add_child(bl)
+	return root
 
-	var char_path := "res://assets/models/characters/character-male-a.glb"
-	var blaster_path := "res://assets/models/blasters/blaster-e.glb"
-	var char_scale := 2.75
-	var glow_tint := Color(1.0, 0.45, 0.10)
+
+static func build_hunter_visual(hunter_type: String) -> Node3D:
+	# REAL ADULT-PROPORTIONED CC0 CYBERPUNK SECURITY ROBOTS & MECHS (Quaternius)!
+	var root := Node3D.new()
+	root.name = "RobotVisual_" + hunter_type
+
+	var glb_path := "res://assets/models/robots/Enemy_2Legs_Gun.glb"
+	var model_scale := 0.78
+	var y_offset := 0.84 # Enemy_2Legs_Gun pivot sits slightly below center
+	var rot_y := 180.0
 
 	match hunter_type:
 		"sweeper":
-			char_path = "res://assets/models/characters/character-male-a.glb"
-			blaster_path = "res://assets/models/blasters/blaster-e.glb"
-			char_scale = 2.75
-			glow_tint = Color(1.0, 0.45, 0.08)
+			glb_path = "res://assets/models/robots/Enemy_2Legs_Gun.glb"
+			model_scale = 0.78
+			y_offset = 0.84
+			rot_y = 180.0
 		"sniper":
-			char_path = "res://assets/models/characters/character-female-a.glb"
-			blaster_path = "res://assets/models/blasters/blaster-h.glb"
-			char_scale = 2.70
-			glow_tint = Color(1.0, 0.12, 0.28)
+			glb_path = "res://assets/models/robots/Enemy_Large_Gun.glb"
+			model_scale = 0.22
+			y_offset = 0.02
+			rot_y = 180.0
 		"boss_shield":
-			char_path = "res://assets/models/characters/character-male-d.glb"
-			blaster_path = "res://assets/models/blasters/blaster-m.glb"
-			char_scale = 3.75 # Towering 2.5m Boss!
-			glow_tint = Color(1.0, 0.55, 0.05)
+			glb_path = "res://assets/models/robots/George.glb"
+			model_scale = 0.42
+			y_offset = 0.02
+			rot_y = 180.0
 		"boss_pyro":
-			char_path = "res://assets/models/characters/character-male-f.glb"
-			blaster_path = "res://assets/models/blasters/blaster-m.glb"
-			char_scale = 3.85 # Towering 2.6m Pyro Chef Boss!
-			glow_tint = Color(1.0, 0.24, 0.04)
+			glb_path = "res://assets/models/robots/Stan.glb"
+			model_scale = 0.44
+			y_offset = 0.02
+			rot_y = 180.0
 
-	var ps := _load_packed(char_path)
+	var ps := _load_packed(glb_path)
 	if ps != null:
-		var ch := ps.instantiate() as Node3D
-		ch.name = "CharacterRig"
-		ch.scale = Vector3.ONE * char_scale
-		ch.rotation_degrees = Vector3(0.0, 180.0, 0.0) # Face -Z (forward)!
-		root.add_child(ch)
+		var rig := ps.instantiate() as Node3D
+		rig.name = "RobotRig"
+		rig.scale = Vector3.ONE * model_scale
+		rig.position = Vector3(0.0, y_offset, 0.0)
+		rig.rotation_degrees = Vector3(0.0, rot_y, 0.0)
+		root.add_child(rig)
 
-		# Glowing Agency Visor Halo & Neon Blaster Weapon!
-		var visor_mat := make_toon_material(glow_tint, 0.1, 0.1, glow_tint, 3.2, 0.0)
-		var is_boss := hunter_type.begins_with("boss")
-		var head_y := 2.38 if is_boss else 1.72
-		var weap_y := 1.48 if is_boss else 1.06
-		var weap_x := 0.58 if is_boss else 0.42
-
-		_add_box(root, Vector3(0.46 if is_boss else 0.34, 0.12, 0.16), Vector3(0.0, head_y, -0.34 if is_boss else -0.24), visor_mat)
-
-		var bps := _load_packed(blaster_path)
-		if bps != null:
-			var bl := bps.instantiate() as Node3D
-			bl.scale = Vector3.ONE * (1.25 if is_boss else 0.92)
-			bl.position = Vector3(weap_x, weap_y, -0.45)
-			bl.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-			root.add_child(bl)
-
-		# Boss-specific signature visual hardware!
+		# Boss-specific glowing hardware (UV Energy Shield / Explosive Pyro Reactor)
 		if hunter_type == "boss_shield":
 			var shield := MeshInstance3D.new()
 			shield.name = "UVShieldMesh"
 			var sm := BoxMesh.new()
-			sm.size = Vector3(2.4, 2.5, 0.14)
+			sm.size = Vector3(2.8, 2.7, 0.14)
 			shield.mesh = sm
 			var sh_mat := StandardMaterial3D.new()
-			sh_mat.albedo_color = Color(1.0, 0.42, 0.06, 0.42)
+			sh_mat.albedo_color = Color(1.0, 0.36, 0.05, 0.38)
 			sh_mat.emission_enabled = true
-			sh_mat.emission = Color(1.0, 0.40, 0.04)
-			sh_mat.emission_energy_multiplier = 2.6
+			sh_mat.emission = Color(1.0, 0.38, 0.04)
+			sh_mat.emission_energy_multiplier = 2.8
 			sh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			sh_mat.roughness = 0.08
+			sh_mat.roughness = 0.06
 			shield.material_override = sh_mat
-			shield.position = Vector3(0.0, 1.35, -1.15)
+			shield.position = Vector3(0.0, 1.45, -1.45)
 			root.add_child(shield)
 		elif hunter_type == "boss_pyro":
-			var tank_mat := make_toon_material(Color(1.0, 0.22, 0.04), 0.3, 0.25, Color(1.0, 0.28, 0.05), 2.4, 0.025)
-			_add_cyl(root, 0.38, 1.25, Vector3(0.0, 1.55, 0.58), tank_mat)
+			var tank_mat := make_toon_material(Color(1.0, 0.22, 0.04), 0.3, 0.25, Color(1.0, 0.28, 0.05), 2.8, 0.022)
+			_add_cyl(root, 0.42, 1.35, Vector3(0.0, 1.75, 0.85), tank_mat)
 
 	return root

@@ -17,7 +17,7 @@ var _spark_timer: float = 0.0
 func _ready() -> void:
 	add_to_group("props")
 	collision_layer = 4 # Layer 3: Props
-	collision_mask = 1 | 2 | 4 | 16 # Environment, Glass, Props, Enemies
+	collision_mask = 1 | 2 | 4 | 16 | 64 # Environment, Glass, Props, Enemies, Outer Window Bounds
 	contact_monitor = true
 	max_contacts_reported = 6
 	continuous_cd = true
@@ -47,8 +47,24 @@ func _build_collider_and_visual() -> void:
 			shape.size = Vector3(0.88, 0.96, 0.88)
 		"microwave":
 			shape.size = Vector3(0.86, 0.62, 0.66)
-		"toaster", "blender":
-			shape.size = Vector3(0.64, 0.56, 0.52)
+		"toaster", "blender", "coffee_machine", "radio":
+			shape.size = Vector3(0.64, 0.58, 0.54)
+		"tv":
+			shape.size = Vector3(1.20, 0.88, 0.42)
+		"laptop":
+			shape.size = Vector3(0.58, 0.42, 0.50)
+		"sofa":
+			shape.size = Vector3(1.55, 0.98, 0.96)
+		"speaker":
+			shape.size = Vector3(0.68, 1.05, 0.68)
+		"floor_lamp":
+			shape.size = Vector3(0.62, 1.55, 0.62)
+		"ceiling_fan":
+			shape.size = Vector3(0.95, 0.48, 0.95)
+		"washer":
+			shape.size = Vector3(0.92, 1.05, 0.92)
+		"crate":
+			shape.size = Vector3(0.76, 0.72, 0.76)
 		_:
 			shape.size = Vector3(0.74, 0.84, 0.74)
 	col.shape = shape
@@ -103,9 +119,11 @@ func _physics_process(delta: float) -> void:
 		if not armed_combo_id.is_empty():
 			_spark_timer -= delta
 			if _spark_timer <= 0.0:
-				_spark_timer = 0.12
+				_spark_timer = 0.09
 				var c := _get_combo_color(armed_combo_id)
-				ComicPopup.spawn(get_tree().current_scene, global_position, "⚡", c, 54)
+				var root := get_tree().current_scene
+				if root != null:
+					FxSpawner.spawn_puff(root, global_position, c, 2, 0.42)
 		if projectile_timer <= 0.0 or linear_velocity.length() < 3.5:
 			is_lethal_projectile = false
 			armed_combo_id = ""
@@ -114,7 +132,7 @@ func _physics_process(delta: float) -> void:
 
 func _get_combo_color(cid: String) -> Color:
 	match cid:
-		"plasma_microwave":
+		"plasma_microwave", "sonic_plasma":
 			return Color(0.78, 0.22, 1.0)
 		"grease_fireball":
 			return Color(1.0, 0.36, 0.05)
@@ -122,6 +140,12 @@ func _get_combo_color(cid: String) -> Color:
 			return Color(1.0, 0.20, 0.14)
 		"metal_beyblade":
 			return Color(0.28, 1.0, 0.58)
+		"flashbang_smoke":
+			return Color(1.0, 0.92, 0.35)
+		"centrifuge_cannon":
+			return Color(0.55, 0.85, 1.0)
+		"tv_shortcircuit", "electro_shock":
+			return Color(0.15, 0.95, 1.0)
 		_:
 			return Color(0.15, 0.95, 1.0)
 
@@ -160,17 +184,21 @@ func detonate_combo(center: Vector3) -> void:
 	armed_combo_id = ""
 
 	var perk_mult := 1.45 if GameManager.has_perk("chain_blast") else 1.0
-	var base_radius := 11.0 if cid in ["electro_shock", "grease_fireball"] else 9.2
+	var base_radius := 11.5 if cid in ["electro_shock", "grease_fireball", "sonic_plasma", "tv_shortcircuit"] else 9.6
 	var radius := base_radius * perk_mult
 	var blast_color := _get_combo_color(cid)
-	var blast_sfx := "zap" if cid == "electro_shock" else "explosion"
+	var blast_sfx := "zap" if cid in ["electro_shock", "tv_shortcircuit", "metal_beyblade"] else "explosion"
 	var blast_text := "BOOM!"
 	match cid:
 		"plasma_microwave": blast_text = "DING! KABOOM!"
 		"electro_shock": blast_text = "ZAP! 10,000V!"
-		"grease_fireball": blast_text = "INFERNO! 🔥"
-		"rocket_torpedo": blast_text = "TORPÉDO! 💣"
-		"metal_beyblade": blast_text = "SHRED! 🌪️"
+		"sonic_plasma": blast_text = "SONIC BOOM!"
+		"tv_shortcircuit": blast_text = "SHORT CIRCUIT!"
+		"flashbang_smoke": blast_text = "FLASHBANG!"
+		"grease_fireball": blast_text = "INFERNO!"
+		"rocket_torpedo": blast_text = "TORPEDO!"
+		"metal_beyblade": blast_text = "BEYBLADE!"
+		"centrifuge_cannon": blast_text = "CENTRIFUGE!"
 
 	AudioFX.play_sfx("ding", 0.04, 1.8)
 	AudioFX.play_sfx(blast_sfx, 0.08, 3.0)

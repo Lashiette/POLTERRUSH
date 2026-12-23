@@ -322,13 +322,70 @@ static func build_spectral_legs() -> Node3D:
 
 
 static func build_hijack_gun_viewmodel() -> Node3D:
+	# First-Person Armored Cyberpunk Robot Right Forearm + Heavy Plasma Blaster + Muzzle Flash!
 	var root := Node3D.new()
+	var dark_armor := make_toon_material(Color(0.11, 0.13, 0.18), 0.72, 0.24, Color.BLACK, 0.0, 0.012)
+	var steel := make_toon_material(Color(0.28, 0.32, 0.40), 0.85, 0.20, Color.BLACK, 0.0, 0.010)
+	var crimson_coil := make_toon_material(Color(1.0, 0.18, 0.14), 0.2, 0.15, Color(1.0, 0.22, 0.14), 3.6, 0.0)
+
+	# Armored robot forearm mounting sleeve
+	_add_box(root, Vector3(0.18, 0.18, 0.56), Vector3(0.02, -0.09, 0.36), dark_armor)
+	_add_box(root, Vector3(0.21, 0.06, 0.32), Vector3(0.02, 0.02, 0.30), steel)
+	_add_box(root, Vector3(0.04, 0.04, 0.40), Vector3(-0.08, -0.04, 0.28), crimson_coil)
+
 	var ps := _load_packed("res://assets/models/blasters/blaster-m.glb")
 	if ps != null:
 		var bl := ps.instantiate() as Node3D
-		bl.scale = Vector3.ONE * 1.15
+		bl.scale = Vector3.ONE * 1.38
+		bl.position = Vector3(0.0, 0.02, -0.10)
 		bl.rotation_degrees = Vector3(0, 180, 0)
 		root.add_child(bl)
+	else:
+		_add_box(root, Vector3(0.16, 0.20, 0.68), Vector3(0, 0.02, -0.18), steel)
+
+	# Glowing plasma energy rail along top of barrel
+	_add_box(root, Vector3(0.055, 0.032, 0.44), Vector3(0.0, 0.13, -0.22), crimson_coil)
+
+	# Muzzle Flash node (toggled on every plasma shot!)
+	var mf := Node3D.new()
+	mf.name = "MuzzleFlash"
+	mf.position = Vector3(0.0, 0.04, -0.62)
+	mf.visible = false
+	var mf_mat := StandardMaterial3D.new()
+	mf_mat.albedo_color = Color(1.0, 0.85, 0.45, 0.92)
+	mf_mat.emission_enabled = true
+	mf_mat.emission = Color(1.0, 0.36, 0.12)
+	mf_mat.emission_energy_multiplier = 6.5
+	mf_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mf_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_add_box(mf, Vector3(0.32, 0.05, 0.05), Vector3.ZERO, mf_mat, Vector3(0, 0, 25))
+	_add_box(mf, Vector3(0.05, 0.32, 0.05), Vector3.ZERO, mf_mat, Vector3(0, 0, 25))
+	_add_sphere(mf, 0.09, Vector3.ZERO, mf_mat)
+	var ml := OmniLight3D.new()
+	ml.light_color = Color(1.0, 0.35, 0.14)
+	ml.light_energy = 7.0
+	ml.omni_range = 8.0
+	mf.add_child(ml)
+	root.add_child(mf)
+	return root
+
+
+static func build_hijack_left_arm() -> Node3D:
+	# First-Person Armored Cyberpunk Robot Left Stabilizer Forearm + Neural Telemetry Strip!
+	var root := Node3D.new()
+	var dark_armor := make_toon_material(Color(0.11, 0.13, 0.18), 0.72, 0.24, Color.BLACK, 0.0, 0.012)
+	var steel := make_toon_material(Color(0.28, 0.32, 0.40), 0.85, 0.20, Color.BLACK, 0.0, 0.010)
+	var holo_strip := make_toon_material(Color(1.0, 0.24, 0.18), 0.1, 0.15, Color(1.0, 0.24, 0.18), 3.4, 0.0)
+	var cyan_led := make_toon_material(Color(0.14, 0.96, 1.0), 0.1, 0.15, Color(0.14, 0.96, 1.0), 3.2, 0.0)
+
+	_add_box(root, Vector3(0.18, 0.18, 0.56), Vector3(0.0, -0.06, 0.20), dark_armor, Vector3(12, -24, 8))
+	_add_box(root, Vector3(0.21, 0.07, 0.24), Vector3(0.04, 0.02, 0.02), steel, Vector3(12, -24, 8))
+	# Mechanical claw fingers
+	for fx in [-0.05, 0.0, 0.05]:
+		_add_box(root, Vector3(0.036, 0.036, 0.16), Vector3(fx + 0.08, -0.02, -0.14), steel, Vector3(18, -28, 0))
+	# Glowing neural link telemetry bar on wrist
+	_add_box(root, Vector3(0.08, 0.022, 0.20), Vector3(0.04, 0.06, 0.14), holo_strip, Vector3(12, -24, 8))
+	_add_box(root, Vector3(0.04, 0.024, 0.05), Vector3(0.09, 0.05, 0.05), cyan_led, Vector3(12, -24, 8))
 	return root
 
 

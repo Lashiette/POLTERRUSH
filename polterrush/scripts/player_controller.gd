@@ -17,14 +17,19 @@ var fused_prop_type: String = ""
 var active_combo: Dictionary = {}
 var prop_durability: int = 0
 
-# === SUPERPOWER [Q]: NEURAL ROBOT HIJACK (6s plasma gunplay + explosive self-destruct!) ===
+# === SUPERPOWER [Q]: FIRST-PERSON NEURAL ROBOT HIJACK (Balanced: 4.2s, 8 plasma cells, 24s CD) ===
 var is_hijacking_robot: bool = false
 var hijack_timer: float = 0.0
-const HIJACK_DURATION: float = 6.0
+const HIJACK_DURATION: float = 4.2
 var hijack_cooldown: float = 0.0
-const HIJACK_COOLDOWN: float = 10.0
+const HIJACK_COOLDOWN: float = 24.0
+var hijack_ammo: int = 0
+const HIJACK_MAX_AMMO: int = 8
 var _hijack_fire_cd: float = 0.0
-var _last_enemies_seen: int = -1
+var _hijack_beep_cd: float = 0.0
+var _robot_step_cd: float = 0.0
+var _muzzle_flash_timer: float = 0.0
+var _gun_recoil_pitch: float = 0.0
 
 var is_slowmo_holding: bool = false
 var slowmo_energy: float = 1.6
@@ -306,17 +311,14 @@ func _physics_process(delta: float) -> void:
 		action_cooldown -= unscaled_delta
 	if _hijack_fire_cd > 0.0:
 		_hijack_fire_cd -= unscaled_delta
+	if _muzzle_flash_timer > 0.0:
+		_muzzle_flash_timer -= unscaled_delta
+		if _muzzle_flash_timer <= 0.0:
+			_set_muzzle_flash_visible(false)
+	if _gun_recoil_pitch > 0.0:
+		_gun_recoil_pitch = maxf(0.0, _gun_recoil_pitch - unscaled_delta * 2.2)
 	if not is_hijacking_robot and hijack_cooldown > 0.0:
 		hijack_cooldown = maxf(0.0, hijack_cooldown - unscaled_delta)
-	if _last_enemies_seen < 0:
-		_last_enemies_seen = GameManager.enemies_remaining
-	elif GameManager.enemies_remaining < _last_enemies_seen:
-		var kills_delta := _last_enemies_seen - GameManager.enemies_remaining
-		_last_enemies_seen = GameManager.enemies_remaining
-		if not is_hijacking_robot:
-			hijack_cooldown = maxf(0.0, hijack_cooldown - float(kills_delta) * 3.0)
-	elif GameManager.enemies_remaining > _last_enemies_seen:
-		_last_enemies_seen = GameManager.enemies_remaining
 	if dash_timer > 0.0:
 		dash_timer -= delta
 	if beyblade_timer > 0.0:
@@ -329,10 +331,15 @@ func _physics_process(delta: float) -> void:
 	if _viewmodel_kick > 0.0:
 		_viewmodel_kick = maxf(0.0, _viewmodel_kick - unscaled_delta * 5.0)
 
-	# === ROBOT HIJACK COUNTDOWN & RAPID-FIRE BLASTER ===
+	# === FIRST-PERSON ROBOT HIJACK COUNTDOWN, WARNING BEEPS & PLASMA RIFLE ===
 	if is_hijacking_robot:
 		hijack_timer -= unscaled_delta
-		if Input.is_action_pressed("primary_action") and _hijack_fire_cd <= 0.0:
+		if hijack_timer <= 1.55 and hijack_timer > 0.0:
+			_hijack_beep_cd -= unscaled_delta
+			if _hijack_beep_cd <= 0.0:
+				_hijack_beep_cd = 0.22 if hijack_timer < 0.7 else 0.36
+				AudioFX.play_sfx("hijack_beep", 0.02, -1.5)
+		if Input.is_action_pressed("primary_action") and _hijack_fire_cd <= 0.0 and hijack_ammo > 0:
 			_fire_hijack_blaster()
 		if hijack_timer <= 0.0:
 			_end_robot_hijack(true)
@@ -411,45 +418,65 @@ func _physics_process(delta: float) -> void:
 	_update_camera_juice(delta, unscaled_delta)
 
 
-func _fire_hijack_blaster() -> void:
-	if _hijack_fire_cd > 0.0:
-		return
-	_hijack_fire_cd = 0.17 # Rapid-fire Cyberpunk plasma rifle!
-	_viewmodel_kick = 0.65
-	_screen_shake = maxf(_screen_shake, 0.12)
-	AudioFX.play_sfx("zap", 0.14, 1.5)
+func _set_muzzle_flash_visible(vis: bool) -> void:
+	var mf := _fps_fused_holder.find_child("MuzzleFlash", true, false) as Node3D
+	if mf != null:
+		mf.visible = vis
+		if vis:
+			mf.rotation.z = randf_range(0.0, TAU)
 
-	var cam := _get_current_view_camera()
-	var origin := cam.global_position + (-cam.global_transform.basis.z * 0.8) + Vector3(0, -0.1, 0)
+
+func _fire_hijack_blaster() -> void:
+	if _hijack_fire_cd > 0.0 or hijack_ammo <= 0:
+		return
+	hijack_ammo -= 1
+	_hijack_fire_cd = 0.26 # Heavy, punchy Cyberpunk plasma cannon cadence
+	_viewmodel_kick = 0.95
+	_gun_recoil_pitch = 0.28
+	_muzzle_flash_timer = 0.065
+	_set_muzzle_flash_visible(true)
+	_screen_shake = maxf(_screen_shake, 0.20)
+	AudioFX.play_sfx("plasma_shot", 0.08, 1.5)
+
+	var cam := _camera
+	var origin := cam.global_position + (-cam.global_transform.basis.z * 0.7) + Vector3(0, -0.06, 0)
 	var dir := -cam.global_transform.basis.z
 	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * 60.0, 1 | 2 | 16)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * 65.0, 1 | 2 | 16)
 	query.exclude = [get_rid()]
 	var hit := space.intersect_ray(query)
-	var end_pos := origin + dir * 55.0
+	var end_pos := origin + dir * 58.0
 
 	if not hit.is_empty():
 		end_pos = hit["position"]
+		FxSpawner.spawn_plasma_impact(get_tree().current_scene, end_pos)
 		var collider: Object = hit["collider"]
 		if collider != null and collider.has_method("shatter"):
 			collider.shatter(end_pos, dir)
 		elif collider != null and collider.has_method("take_lethal_hit"):
-			collider.take_lethal_hit(dir * 26.0 + Vector3(0, 5.0, 0), "HIJACKED ROBOT BLASTER", 145.0, false, global_position)
-			FxSpawner.spawn_puff(get_tree().current_scene, end_pos, Color(1.0, 0.22, 0.18), 5, 0.85)
-			ComicPopup.spawn(get_tree().current_scene, end_pos + Vector3(0, 0.8, 0), "HACK SHOT", Color(1.0, 0.26, 0.20), 82)
+			collider.take_lethal_hit(dir * 28.0 + Vector3(0, 5.2, 0), "HIJACKED ROBOT BLASTER", 148.0, false, global_position)
+			ComicPopup.spawn(get_tree().current_scene, end_pos + Vector3(0, 0.9, 0), "PLASMA HIT", Color(1.0, 0.28, 0.16), 80)
 			slowmo_energy = max_slowmo_energy
-			flight_energy = max_flight_energy
 
-	FxSpawner.spawn_zip_trail(get_tree().current_scene, origin + cam.global_transform.basis.x * 0.35, end_pos, Color(1.0, 0.22, 0.18))
+	var muzzle_world := cam.global_position + cam.global_transform.basis.x * 0.36 - cam.global_transform.basis.y * 0.22 - cam.global_transform.basis.z * 0.95
+	FxSpawner.spawn_zip_trail(get_tree().current_scene, muzzle_world, end_pos, Color(1.0, 0.26, 0.14))
+	_emit_state()
+
+	# Empty plasma magazine triggers immediate overload detonation!
+	if hijack_ammo <= 0:
+		hijack_timer = minf(hijack_timer, 0.24)
 
 
 func _end_robot_hijack(self_destruct: bool) -> void:
 	is_hijacking_robot = false
 	hijack_timer = 0.0
+	hijack_ammo = 0
+	_set_muzzle_flash_visible(false)
 	if self_destruct:
-		AudioFX.play_sfx("explosion", 0.06, 3.0)
-		FxSpawner.spawn_robot_explosion(get_tree().current_scene, global_position + Vector3(0, 1.0, 0), Vector3.UP, false)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.8, 0), "OVERLOAD SELF-DESTRUCT", Color(1.0, 0.38, 0.12), 96)
+		AudioFX.play_sfx("robot_explode", 0.05, 3.0)
+		FxSpawner.spawn_robot_explosion(get_tree().current_scene, global_position + Vector3(0, 1.1, 0), Vector3.UP, false)
+		_trigger_impact_juice(Color(1.0, 0.42, 0.12), 0.55, 0.035)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.9, 0), "OVERLOAD SELF-DESTRUCT", Color(1.0, 0.38, 0.12), 96)
 		GameManager.add_damage(4200, "Zničený hacknutý robot B.O.O.")
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= 8.5:
@@ -475,9 +502,9 @@ func _move_player(delta: float, unscaled_delta: float) -> void:
 	var accel := 16.0
 	var jump_vel := 9.4
 	if is_hijacking_robot:
-		max_speed = 13.5
-		accel = 16.0
-		jump_vel = 8.4
+		max_speed = 11.8 # Heavy armored security droid stride!
+		accel = 14.0
+		jump_vel = 7.4
 	elif is_overload:
 		max_speed = 23.5
 		accel = 18.0
@@ -499,11 +526,16 @@ func _move_player(delta: float, unscaled_delta: float) -> void:
 	if is_on_floor():
 		flight_energy = minf(max_flight_energy, flight_energy + unscaled_delta * 1.9)
 		_air_jumps_left = 1 if GameManager.has_soul_part("legs") else 0
+		if is_hijacking_robot and Vector2(velocity.x, velocity.z).length() > 2.5:
+			_robot_step_cd -= unscaled_delta
+			if _robot_step_cd <= 0.0:
+				_robot_step_cd = 0.34
+				AudioFX.play_sfx("robot_step", 0.08, -4.0)
 		if Input.is_action_just_pressed("jump"):
 			velocity.y = jump_vel
-			AudioFX.play_sfx("whoosh", 0.12, -6.0)
+			AudioFX.play_sfx("robot_step" if is_hijacking_robot else "whoosh", 0.12, -3.5 if is_hijacking_robot else -6.0)
 	else:
-		if Input.is_action_just_pressed("jump") and _air_jumps_left > 0:
+		if Input.is_action_just_pressed("jump") and _air_jumps_left > 0 and not is_hijacking_robot:
 			_air_jumps_left -= 1
 			velocity.y = jump_vel * 1.05
 			AudioFX.play_sfx("whoosh", 0.1, -3.0)
@@ -518,8 +550,8 @@ func _move_player(delta: float, unscaled_delta: float) -> void:
 				_fx_timer = 0.09
 				FxSpawner.spawn_puff(get_tree().current_scene, global_position + Vector3(0, 0.25, 0), Color(0.14, 0.95, 1.0), 2, 0.55)
 		else:
-			var wall_run := is_on_wall() and GameManager.has_soul_part("legs") and wish_dir.length() > 0.1
-			var grav_mult := 0.22 if wall_run else (0.58 if possessed_prop_type.is_empty() else 1.0)
+			var wall_run := is_on_wall() and GameManager.has_soul_part("legs") and wish_dir.length() > 0.1 and not is_hijacking_robot
+			var grav_mult := 0.22 if wall_run else (0.58 if (possessed_prop_type.is_empty() and not is_hijacking_robot) else 1.0)
 			velocity.y -= GRAVITY * grav_mult * delta
 
 	var horiz := Vector3(velocity.x, 0.0, velocity.z)
@@ -634,7 +666,7 @@ func _scan_targets() -> void:
 			best_snap_dist = dist
 			best_snap = prop
 
-	# Scan Hijackable Security Robots INDEPENDENTLY for [Q] Neural Hijack Superpower!
+	# Scan Hijackable Security Robots INDEPENDENTLY for [Q] Neural Hijack Superpower (24m tactical range)!
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var bot := node as GhostHunter
 		if bot == null or not is_instance_valid(bot) or not bot.can_be_hijacked():
@@ -642,11 +674,11 @@ func _scan_targets() -> void:
 		var target_pos := bot.global_position + Vector3(0, 1.45, 0)
 		var to_bot := target_pos - cam_pos
 		var dist := to_bot.length()
-		if dist > 32.0 or dist < 1.0:
+		if dist > 24.0 or dist < 1.0:
 			continue
 		var dot := cam_fwd.dot(to_bot / dist)
-		if dot > 0.65 and _has_los_to(target_pos):
-			var score := dot * 2.5 - (dist / 32.0) * 0.45
+		if dot > 0.72 and _has_los_to(target_pos):
+			var score := dot * 2.5 - (dist / 24.0) * 0.45
 			if score > best_robot_score:
 				best_robot_score = score
 				best_robot = bot
@@ -709,6 +741,8 @@ func _try_magnet_snap() -> void:
 		var cid := String(active_combo["id"])
 		var cname := String(active_combo["name"])
 		GameManager.register_combo_discovery(cid, cname)
+		# Pulling off a Forbidden Combo rewards -4.0s off [Q] Neural Hijack cooldown!
+		hijack_cooldown = maxf(0.0, hijack_cooldown - 4.0)
 		AudioFX.play_sfx("combo", 0.04, 2.5)
 		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.9, 0), cname, active_combo["color"], 94)
 		emit_signal("impact_flash", active_combo["color"])
@@ -730,11 +764,11 @@ func _try_trigger_hijack_superpower() -> void:
 
 	var target_bot: GhostHunter = _targeted_robot if (_targeted_robot != null and is_instance_valid(_targeted_robot) and _targeted_robot.can_be_hijacked()) else null
 	if target_bot == null:
-		# Generous auto-assist: grab the closest visible hijackable robot in front of camera (up to 30m)!
+		# Tactical auto-assist within 24m in forward view
 		var cam := _get_current_view_camera()
 		var cam_pos := cam.global_position
 		var cam_fwd := -cam.global_transform.basis.z
-		var best_dist := 30.0
+		var best_dist := 24.0
 		for node in get_tree().get_nodes_in_group("enemies"):
 			var b := node as GhostHunter
 			if b == null or not is_instance_valid(b) or not b.can_be_hijacked():
@@ -742,7 +776,7 @@ func _try_trigger_hijack_superpower() -> void:
 			var tp := b.global_position + Vector3(0, 1.45, 0)
 			var to_b := tp - cam_pos
 			var d := to_b.length()
-			if d < best_dist and cam_fwd.dot(to_b / maxf(d, 0.01)) > 0.30 and _has_los_to(tp):
+			if d < best_dist and cam_fwd.dot(to_b / maxf(d, 0.01)) > 0.45 and _has_los_to(tp):
 				best_dist = d
 				target_bot = b
 
@@ -773,8 +807,8 @@ func _begin_zip_into_robot(bot: GhostHunter) -> void:
 	_zip_active = true
 	rescue_slowmo_timer = 0.0
 	bot.consume_for_hijack()
-	FxSpawner.spawn_zip_trail(get_tree().current_scene, _zip_start + Vector3(0, 0.9, 0), _zip_end + Vector3(0, 1.1, 0), Color(1.0, 0.20, 0.18))
-	AudioFX.play_sfx("zap", 0.06, 2.0)
+	FxSpawner.spawn_zip_trail(get_tree().current_scene, _zip_start + Vector3(0, 0.9, 0), _zip_end + Vector3(0, 1.4, 0), Color(1.0, 0.20, 0.18))
+	AudioFX.play_sfx("hijack_in", 0.04, 2.2)
 
 
 func _begin_zip_into_prop(target: PropItem, throw_old: bool) -> void:
@@ -814,11 +848,12 @@ func _finish_zip_possess() -> void:
 		_zip_pending_hijack = false
 		is_hijacking_robot = true
 		hijack_timer = HIJACK_DURATION
+		hijack_ammo = HIJACK_MAX_AMMO
+		_hijack_beep_cd = 0.0
 		possessed_prop_type = ""
 		fused_prop_type = ""
 		active_combo = {}
-		AudioFX.play_sfx("combo", 0.05, 2.2)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.0, 0), "ROBOT HIJACKED - FIRE [LMB]", Color(1.0, 0.24, 0.18), 96)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.1, 0), "NEURAL LINK ONLINE  //  8 CELLS", Color(1.0, 0.24, 0.18), 92)
 		emit_signal("impact_flash", Color(1.0, 0.22, 0.18))
 		_rebuild_visuals()
 		_emit_state()
@@ -1074,7 +1109,8 @@ func _update_active_camera() -> void:
 	if _kill_cam_timer > 0.0:
 		_kill_cam.current = true
 		return
-	var show_tp := is_third_person or is_overload or beyblade_timer > 0.0
+	# Force crisp First-Person Cyber-Helmet Perspective while piloting a hijacked robot!
+	var show_tp := (is_third_person or is_overload or beyblade_timer > 0.0) and (not is_hijacking_robot)
 	_camera.current = not show_tp
 	_tp_camera.current = show_tp
 	_fps_main_holder.visible = not show_tp
@@ -1091,6 +1127,7 @@ func _rebuild_visuals() -> void:
 			child.queue_free()
 
 	if is_hijacking_robot:
+		_fps_main_holder.add_child(PropFactory.build_hijack_left_arm())
 		_fps_fused_holder.add_child(PropFactory.build_hijack_gun_viewmodel())
 		_tp_body_holder.add_child(PropFactory.build_hunter_visual("sweeper"))
 	elif possessed_prop_type.is_empty():
@@ -1109,7 +1146,9 @@ func _rebuild_visuals() -> void:
 func _update_camera_juice(delta: float, unscaled_delta: float) -> void:
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
 	var target_fov := clampf(BASE_FOV + horiz_speed * 1.15, BASE_FOV, MAX_FOV)
-	if _zip_active:
+	if is_hijacking_robot:
+		target_fov = clampf(76.0 + horiz_speed * 0.7, 74.0, 88.0) # Focused robotic visor FOV
+	elif _zip_active:
 		target_fov = MAX_FOV + 6.0
 	elif is_flying:
 		target_fov = clampf(target_fov + 5.0, BASE_FOV, MAX_FOV)
@@ -1118,14 +1157,20 @@ func _update_camera_juice(delta: float, unscaled_delta: float) -> void:
 	_camera.fov = lerpf(_camera.fov, target_fov, clampf(unscaled_delta * 11.0, 0.0, 1.0))
 
 	var strafe := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
-	_camera.rotation.z = lerpf(_camera.rotation.z, -strafe * deg_to_rad(4.4), clampf(unscaled_delta * 10.0, 0.0, 1.0))
+	_camera.rotation.z = lerpf(_camera.rotation.z, -strafe * deg_to_rad(2.2 if is_hijacking_robot else 4.4), clampf(unscaled_delta * 10.0, 0.0, 1.0))
 
 	if horiz_speed > 1.0 and is_on_floor():
-		_view_bob_time += delta * (horiz_speed * 0.72)
+		_view_bob_time += delta * (horiz_speed * (0.58 if is_hijacking_robot else 0.72))
 
-	var kick_z := _viewmodel_kick * 0.18
-	_fps_main_holder.position = Vector3(-0.46, -0.44 + sin(_view_bob_time) * 0.030, -0.78 + kick_z)
-	_fps_fused_holder.position = Vector3(0.48 if is_hijacking_robot else 0.50, -0.34 if is_hijacking_robot else -0.40 + cos(_view_bob_time * 1.1) * 0.032, -0.76 + kick_z * 0.9)
+	var kick_z := _viewmodel_kick * (0.24 if is_hijacking_robot else 0.18)
+	if is_hijacking_robot:
+		_fps_main_holder.position = Vector3(-0.46, -0.42 + sin(_view_bob_time) * 0.024, -0.66 + kick_z * 0.35)
+		_fps_fused_holder.position = Vector3(0.42, -0.30 + cos(_view_bob_time) * 0.022 + _gun_recoil_pitch * 0.10, -0.68 + kick_z)
+		_fps_fused_holder.rotation.x = _gun_recoil_pitch
+	else:
+		_fps_main_holder.position = Vector3(-0.46, -0.44 + sin(_view_bob_time) * 0.030, -0.78 + kick_z)
+		_fps_fused_holder.position = Vector3(0.50, -0.40 + cos(_view_bob_time * 1.1) * 0.032, -0.76 + kick_z * 0.9)
+		_fps_fused_holder.rotation.x = lerpf(_fps_fused_holder.rotation.x, 0.0, clampf(unscaled_delta * 12.0, 0.0, 1.0))
 	_fps_aura_ring.rotate_y(unscaled_delta * 2.8)
 	_fps_aura_ring.position.y = -0.48 + sin(_view_bob_time) * 0.030
 
@@ -1145,6 +1190,8 @@ func _update_camera_juice(delta: float, unscaled_delta: float) -> void:
 
 
 func _get_current_view_camera() -> Camera3D:
+	if is_hijacking_robot:
+		return _camera
 	return _tp_camera if (is_third_person or is_overload or beyblade_timer > 0.0) else _camera
 
 
@@ -1241,6 +1288,8 @@ func get_hud_state() -> Dictionary:
 		"is_hijacking": is_hijacking_robot,
 		"hijack_timer": hijack_timer,
 		"hijack_ratio": hijack_timer / HIJACK_DURATION,
+		"hijack_ammo": hijack_ammo,
+		"hijack_max_ammo": HIJACK_MAX_AMMO,
 		"hijack_cooldown": hijack_cooldown,
 		"hijack_ready": (hijack_cooldown <= 0.0) and (not is_hijacking_robot),
 		"hijack_charge_ratio": 1.0 - (hijack_cooldown / HIJACK_COOLDOWN),

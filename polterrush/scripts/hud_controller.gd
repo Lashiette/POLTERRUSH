@@ -8,6 +8,8 @@ var _player: PlayerController = null
 
 var _speed_lines_rect: ColorRect
 var _slowmo_vignette: ColorRect
+var _hijack_visor_rect: ColorRect
+var _hijack_visor_header: Label
 var _impact_flash_rect: ColorRect
 var _impact_frame_rect: ColorRect
 var _impact_alpha: float = 0.0
@@ -141,11 +143,22 @@ func _process(delta: float) -> void:
 		var hijacking := bool(st["is_hijacking"])
 		var h_ready := bool(st.get("hijack_ready", false))
 		var h_cd := float(st.get("hijack_cooldown", 0.0))
+		var h_ammo := int(st.get("hijack_ammo", 0))
+		var h_max_ammo := int(st.get("hijack_max_ammo", 8))
+		var h_time := float(st["hijack_timer"])
 		_hijack_bar.visible = hijacking
+		_hijack_visor_rect.visible = hijacking and not _cinema_active
+		_hijack_visor_header.visible = hijacking and not _cinema_active
 		if hijacking:
+			var warn := 1.0 if (h_time <= 1.55 or h_ammo <= 2) else 0.0
+			var vmat := _hijack_visor_rect.material as ShaderMaterial
+			if vmat != null:
+				vmat.set_shader_parameter("warning_pulse", warn)
+			_hijack_visor_header.text = "NEURAL LINK // B.O.O. UNIT-OS   |   PLASMA CELLS: %d/%d   |   OVERLOAD: %.1fs" % [h_ammo, h_max_ammo, h_time]
+			_hijack_visor_header.modulate = Color(1.0, 0.24, 0.16) if warn > 0.5 else Color(1.0, 0.48, 0.42)
 			_hijack_bar.value = float(st["hijack_ratio"]) * 100.0
-			_vessel_label.text = "HIJACKED ROBOT  //  %.1fs" % float(st["hijack_timer"])
-			_power_label.text = "[Q / F] DETONATE ROBOT  (%.1fs)" % float(st["hijack_timer"])
+			_vessel_label.text = "NEURAL HIJACK  //  CELLS %d/%d  //  %.1fs" % [h_ammo, h_max_ammo, h_time]
+			_power_label.text = "[Q / F] DETONATE ROBOT  (%.1fs)" % h_time
 			_power_label.modulate = Color(1.0, 0.22, 0.18)
 			_power_bar.value = float(st["hijack_ratio"]) * 100.0
 			_power_bar.modulate = Color(1.0, 0.22, 0.18)
@@ -168,7 +181,7 @@ func _process(delta: float) -> void:
 			_target_hint.text = "CLICK WINDOW TO LOCK CURSOR"
 			_target_hint.modulate = Color(1.0, 0.88, 0.16)
 		elif bool(st["targeted_robot"]) and h_ready and not hijacking:
-			_target_hint.text = "[Q] NEURAL HIJACK  //  TAKE CONTROL (6s)"
+			_target_hint.text = "[Q] NEURAL HIJACK  //  1ST-PERSON CONTROL (4.2s / 8 CELLS)"
 			_target_hint.modulate = Color(1.0, 0.24, 0.20)
 		else:
 			var tgt := String(st["targeted_prop"])
@@ -202,6 +215,23 @@ func _build_hud() -> void:
 	_slowmo_vignette.color = Color(0.04, 0.65, 0.88, 0.12)
 	_slowmo_vignette.visible = false
 	add_child(_slowmo_vignette)
+
+	# First-Person Robotic Helmet Visor Overlay during [Q] Neural Hijack!
+	_hijack_visor_rect = ColorRect.new()
+	_hijack_visor_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var hv_mat := ShaderMaterial.new()
+	hv_mat.shader = load("res://shaders/hijack_visor.gdshader")
+	_hijack_visor_rect.material = hv_mat
+	_hijack_visor_rect.visible = false
+	add_child(_hijack_visor_rect)
+
+	_hijack_visor_header = _make_label("NEURAL LINK // B.O.O. UNIT-OS", 14, Color(1.0, 0.42, 0.36), Color(0.03, 0.01, 0.01))
+	_hijack_visor_header.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_hijack_visor_header.offset_top = 18
+	_hijack_visor_header.offset_bottom = 42
+	_hijack_visor_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hijack_visor_header.visible = false
+	add_child(_hijack_visor_header)
 
 	_impact_flash_rect = ColorRect.new()
 	_impact_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)

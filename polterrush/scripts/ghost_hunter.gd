@@ -384,12 +384,12 @@ func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, 
 		else:
 			final_knock = (knock_vel.normalized() + Vector3(0, 0.35, 0)).normalized() * 32.0
 
-	FxSpawner.spawn_robot_explosion(get_tree().current_scene, global_position + Vector3(0, 1.2, 0), final_knock, is_boss)
+	FxSpawner.spawn_robot_explosion(get_tree().current_scene, global_position + Vector3(0, 1.4, 0), final_knock, is_boss)
+	AudioFX.play_sfx("boss_explode" if is_boss else "robot_explode", 0.06, 3.2 if is_boss else 2.2)
 	var corpse := _spawn_flying_corpse(final_knock)
 	GameManager.register_kill(display_name, weapon_desc, global_position, speed_kmh, is_forbidden_combo, is_boss, corpse)
 	if is_boss:
-		AudioFX.play_sfx("explosion", 0.04, 3.5)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.1, 0), "MECH DESTROYED - VAULT UNLOCKED", Color(1.0, 0.90, 0.14), 110)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.3, 0), "MECH DESTROYED - VAULT UNLOCKED", Color(1.0, 0.90, 0.14), 110)
 	queue_free()
 
 

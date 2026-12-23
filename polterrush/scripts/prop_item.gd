@@ -38,17 +38,19 @@ func _build_collider_and_visual() -> void:
 	var shape := BoxShape3D.new()
 	match prop_type:
 		"water_cooler":
-			shape.size = Vector3(0.70, 1.55, 0.70)
-		"extinguisher":
-			shape.size = Vector3(0.50, 0.96, 0.50)
+			shape.size = Vector3(0.78, 1.48, 0.78)
+		"extinguisher", "gas_canister":
+			shape.size = Vector3(0.56, 0.98, 0.56)
 		"chair":
-			shape.size = Vector3(0.80, 1.05, 0.80)
+			shape.size = Vector3(0.84, 1.08, 0.84)
+		"deep_fryer":
+			shape.size = Vector3(0.88, 0.96, 0.88)
 		"microwave":
-			shape.size = Vector3(0.90, 0.60, 0.66)
-		"toaster":
-			shape.size = Vector3(0.68, 0.55, 0.48)
+			shape.size = Vector3(0.86, 0.62, 0.66)
+		"toaster", "blender":
+			shape.size = Vector3(0.64, 0.56, 0.52)
 		_:
-			shape.size = Vector3(0.75, 0.85, 0.75)
+			shape.size = Vector3(0.74, 0.84, 0.74)
 	col.shape = shape
 	add_child(col)
 
@@ -57,17 +59,17 @@ func _build_collider_and_visual() -> void:
 
 	_highlight_ring = MeshInstance3D.new()
 	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.55
-	ring_mesh.outer_radius = 0.66
+	ring_mesh.inner_radius = 0.56
+	ring_mesh.outer_radius = 0.68
 	_highlight_ring.mesh = ring_mesh
 	var ring_mat := StandardMaterial3D.new()
 	ring_mat.albedo_color = Color(0.12, 0.96, 1.0)
 	ring_mat.emission_enabled = true
 	ring_mat.emission = Color(0.12, 0.96, 1.0)
-	ring_mat.emission_energy_multiplier = 3.0
+	ring_mat.emission_energy_multiplier = 3.2
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_highlight_ring.material_override = ring_mat
-	_highlight_ring.position = Vector3(0, -0.25, 0)
+	_highlight_ring.position = Vector3(0, -0.22, 0)
 	_highlight_ring.visible = false
 	add_child(_highlight_ring)
 
@@ -84,7 +86,7 @@ func set_highlighted(enabled: bool, color: Color = Color(0.12, 0.96, 1.0)) -> vo
 
 func launch_as_projectile(velocity: Vector3, combo_id: String = "", combo_name: String = "") -> void:
 	is_lethal_projectile = true
-	projectile_timer = 2.6
+	projectile_timer = 2.8
 	armed_combo_id = combo_id
 	armed_combo_name = combo_name
 	collision_layer = 4 | 32 # Props + Projectiles
@@ -101,13 +103,27 @@ func _physics_process(delta: float) -> void:
 		if not armed_combo_id.is_empty():
 			_spark_timer -= delta
 			if _spark_timer <= 0.0:
-				_spark_timer = 0.14
-				var c := Color(0.85, 0.25, 1.0) if armed_combo_id == "plasma_microwave" else Color(0.15, 0.95, 1.0)
+				_spark_timer = 0.12
+				var c := _get_combo_color(armed_combo_id)
 				ComicPopup.spawn(get_tree().current_scene, global_position, "⚡", c, 54)
 		if projectile_timer <= 0.0 or linear_velocity.length() < 3.5:
 			is_lethal_projectile = false
 			armed_combo_id = ""
 			collision_layer = 4
+
+
+func _get_combo_color(cid: String) -> Color:
+	match cid:
+		"plasma_microwave":
+			return Color(0.78, 0.22, 1.0)
+		"grease_fireball":
+			return Color(1.0, 0.36, 0.05)
+		"rocket_torpedo":
+			return Color(1.0, 0.20, 0.14)
+		"metal_beyblade":
+			return Color(0.28, 1.0, 0.58)
+		_:
+			return Color(0.15, 0.95, 1.0)
 
 
 func _on_body_entered(body: Node) -> void:
@@ -118,42 +134,49 @@ func _on_body_entered(body: Node) -> void:
 	var speed_kmh := speed * 3.6
 	var data := ComboSystem.get_prop(prop_type)
 
-	if body.has_method("shatter") and speed > 8.0:
+	if body.has_method("shatter") and speed > 7.5:
 		body.shatter(global_position, linear_velocity.normalized())
-		if not armed_combo_id.is_empty():
+		if not armed_combo_id.is_empty() or prop_type == "gas_canister":
 			detonate_combo(global_position)
 		return
 
-	if body.has_method("take_lethal_hit") and speed > 6.0:
-		if not armed_combo_id.is_empty():
+	if body.has_method("take_lethal_hit") and speed > 5.5:
+		if not armed_combo_id.is_empty() or prop_type == "gas_canister":
 			detonate_combo(body.global_position)
 		else:
 			AudioFX.play_sfx(String(data["sfx"]))
-			ComicPopup.spawn(get_tree().current_scene, body.global_position + Vector3(0, 1.2, 0), String(data["onomatopoeia"]), data["color"], 92)
-			body.take_lethal_hit(linear_velocity.normalized() * maxf(speed * 0.9, 18.0), String(data["name"]), speed_kmh, false)
+			ComicPopup.spawn(get_tree().current_scene, body.global_position + Vector3(0, 1.4, 0), String(data["onomatopoeia"]), data["color"], 92)
+			body.take_lethal_hit(linear_velocity.normalized() * maxf(speed * 0.9, 18.0), String(data["name"]), speed_kmh, false, global_position)
 			shatter_prop()
 		return
 
-	if not armed_combo_id.is_empty() and speed > 8.0:
+	if (not armed_combo_id.is_empty() or prop_type == "gas_canister") and speed > 7.5:
 		detonate_combo(global_position)
 
 
 func detonate_combo(center: Vector3) -> void:
-	if armed_combo_id.is_empty():
-		return
-	var cid := armed_combo_id
-	var cname := armed_combo_name
+	var cid := armed_combo_id if not armed_combo_id.is_empty() else "gas_bomb"
+	var cname := armed_combo_name if not armed_combo_name.is_empty() else "Plynová bomba"
 	armed_combo_id = ""
-	var radius := 10.5 if cid == "electro_shock" else 9.0
-	var blast_color := Color(0.78, 0.22, 1.0) if cid == "plasma_microwave" else Color(0.15, 0.95, 1.0)
-	var blast_sfx := "explosion" if cid == "plasma_microwave" else "zap"
-	var blast_text := "DING! KABOOM!" if cid == "plasma_microwave" else "ZAP! 10,000V!"
 
-	AudioFX.play_sfx("ding", 0.04, 2.0)
+	var perk_mult := 1.45 if GameManager.has_perk("chain_blast") else 1.0
+	var base_radius := 11.0 if cid in ["electro_shock", "grease_fireball"] else 9.2
+	var radius := base_radius * perk_mult
+	var blast_color := _get_combo_color(cid)
+	var blast_sfx := "zap" if cid == "electro_shock" else "explosion"
+	var blast_text := "BOOM!"
+	match cid:
+		"plasma_microwave": blast_text = "DING! KABOOM!"
+		"electro_shock": blast_text = "ZAP! 10,000V!"
+		"grease_fireball": blast_text = "INFERNO! 🔥"
+		"rocket_torpedo": blast_text = "TORPÉDO! 💣"
+		"metal_beyblade": blast_text = "SHRED! 🌪️"
+
+	AudioFX.play_sfx("ding", 0.04, 1.8)
 	AudioFX.play_sfx(blast_sfx, 0.08, 3.0)
-	ComicPopup.spawn(get_tree().current_scene, center + Vector3(0, 1.5, 0), blast_text, blast_color, 118)
-	_spawn_blast_sphere(center, radius * 0.65, blast_color)
-	GameManager.add_damage(3200, "ZAKÁZANÉ KOMBO: " + cname)
+	ComicPopup.spawn(get_tree().current_scene, center + Vector3(0, 1.6, 0), blast_text, blast_color, 118)
+	_spawn_blast_sphere(center, radius * 0.62, blast_color)
+	GameManager.add_damage(3600, "ZAKÁZANÉ KOMBO: " + cname)
 
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy):
@@ -161,7 +184,7 @@ func detonate_combo(center: Vector3) -> void:
 		var dist: float = enemy.global_position.distance_to(center)
 		if dist <= radius and enemy.has_method("take_lethal_hit"):
 			var dir: Vector3 = (enemy.global_position - center).normalized() + Vector3(0, 0.65, 0)
-			enemy.take_lethal_hit(dir.normalized() * 28.0, cname, 128.0, true)
+			enemy.take_lethal_hit(dir.normalized() * 28.0, cname, 132.0, true, center)
 
 	for glass in get_tree().get_nodes_in_group("glass"):
 		if is_instance_valid(glass) and glass.global_position.distance_to(center) <= radius:
@@ -184,7 +207,7 @@ func _spawn_blast_sphere(center: Vector3, max_radius: float, color: Color) -> vo
 	mat.albedo_color = Color(color.r, color.g, color.b, 0.55)
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 4.0
+	mat.emission_energy_multiplier = 4.2
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mi.material_override = mat
@@ -204,26 +227,5 @@ func shatter_prop() -> void:
 	var root := get_tree().current_scene
 	if root != null:
 		ComicPopup.spawn(root, global_position + Vector3(0, 0.6, 0), "-$%d" % int(data["value"]), Color(1.0, 0.92, 0.2), 64)
-		for i in range(5):
-			var shard := RigidBody3D.new()
-			shard.collision_layer = 0
-			shard.collision_mask = 1
-			var mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3.ONE * randf_range(0.14, 0.28)
-			mi.mesh = bm
-			mi.material_override = PropFactory.make_toon_material(data["color"], 0.1, 0.5, Color.BLACK, 0.0, 0.015)
-			shard.add_child(mi)
-			var cs := CollisionShape3D.new()
-			var bs := BoxShape3D.new()
-			bs.size = bm.size
-			cs.shape = bs
-			shard.add_child(cs)
-			root.add_child(shard)
-			shard.global_position = global_position + Vector3(randf_range(-0.3, 0.3), randf_range(0.0, 0.4), randf_range(-0.3, 0.3))
-			shard.linear_velocity = Vector3(randf_range(-7.0, 7.0), randf_range(3.0, 8.5), randf_range(-7.0, 7.0))
-			shard.angular_velocity = Vector3(randf_range(-12, 12), randf_range(-12, 12), randf_range(-12, 12))
-			var tw := shard.create_tween()
-			tw.tween_interval(1.6)
-			tw.tween_callback(shard.queue_free)
+		FxSpawner.spawn_puff(root, global_position, data["color"], 5, 0.75)
 	queue_free()

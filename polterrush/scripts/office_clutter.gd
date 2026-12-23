@@ -9,13 +9,13 @@ var _destroyed: bool = false
 func _ready() -> void:
 	add_to_group("clutter")
 	collision_layer = 0
-	collision_mask = 8 | 32 # Triggered by Player or flying Projectiles!
+	collision_mask = 8 | 32
 	monitoring = true
 	monitorable = false
 
 	var col := CollisionShape3D.new()
 	var sp := SphereShape3D.new()
-	sp.radius = 1.65 if clutter_type == "paper_stack" else 1.25
+	sp.radius = 1.65 if clutter_type == "paper_stack" else 1.30
 	col.shape = sp
 	add_child(col)
 
@@ -25,30 +25,26 @@ func _ready() -> void:
 
 func _build_visual() -> void:
 	match clutter_type:
-		"paper_stack":
-			var white := PropFactory.make_toon_material(Color(0.98, 0.98, 1.0), 0.0, 0.7, Color.BLACK, 0.0, 0.014, Color(0.8, 0.95, 1.0), 0.2)
-			var folder := PropFactory.make_toon_material(Color(1.0, 0.72, 0.14), 0.0, 0.6, Color.BLACK, 0.0, 0.015)
-			_add_box(Vector3(0.36, 0.14, 0.44), Vector3(0, 0.07, 0), white, Vector3(0, 8, 0))
-			_add_box(Vector3(0.38, 0.04, 0.46), Vector3(0.03, 0.16, -0.02), folder, Vector3(0, -14, 0))
 		"monitor":
-			var dark := PropFactory.make_toon_material(Color(0.10, 0.12, 0.16), 0.2, 0.4, Color.BLACK, 0.0, 0.018)
-			var screen := PropFactory.make_toon_material(Color(0.14, 0.78, 0.98), 0.0, 0.15, Color(0.12, 0.75, 1.0), 1.4, 0.0)
-			_add_box(Vector3(0.76, 0.46, 0.07), Vector3(0, 0.36, 0), dark)
-			_add_box(Vector3(0.68, 0.38, 0.02), Vector3(0, 0.36, -0.036), screen)
-			_add_box(Vector3(0.10, 0.16, 0.08), Vector3(0, 0.09, 0.02), dark)
-			_add_box(Vector3(0.36, 0.03, 0.22), Vector3(0, 0.015, 0.02), dark)
+			var m := PropFactory.build_decor_glb("computerScreen.glb", 0.56, 180.0)
+			if m != null:
+				add_child(m)
+				return
 		"plant":
-			var pot := PropFactory.make_toon_material(Color(0.84, 0.38, 0.18), 0.0, 0.65, Color.BLACK, 0.0, 0.018)
-			var leaf := PropFactory.make_toon_material(Color(0.14, 0.78, 0.32), 0.0, 0.45, Color(0.06, 0.45, 0.14), 0.15, 0.018, Color(0.55, 1.0, 0.45), 0.7)
-			_add_cyl(0.24, 0.42, Vector3(0, 0.21, 0), pot)
-			_add_box(Vector3(0.16, 0.52, 0.16), Vector3(0, 0.56, 0), leaf, Vector3(12, 0, 14))
-			_add_box(Vector3(0.16, 0.48, 0.16), Vector3(0.12, 0.52, -0.08), leaf, Vector3(-16, 35, -18))
-			_add_box(Vector3(0.16, 0.46, 0.16), Vector3(-0.12, 0.50, 0.08), leaf, Vector3(18, -25, 22))
+			var p := PropFactory.build_decor_glb("pottedPlant.glb", 1.15, randf_range(0, 360))
+			if p != null:
+				add_child(p)
+				return
 		"coffee":
-			var cup := PropFactory.make_toon_material(Color(0.98, 0.96, 0.92), 0.0, 0.35, Color.BLACK, 0.0, 0.012)
-			var lid := PropFactory.make_toon_material(Color(0.95, 0.24, 0.12), 0.0, 0.4, Color.BLACK, 0.0, 0.012)
-			_add_cyl(0.08, 0.18, Vector3(0, 0.09, 0), cup)
-			_add_cyl(0.09, 0.04, Vector3(0, 0.19, 0), lid)
+			var c := PropFactory.build_decor_glb("kitchenCoffeeMachine.glb", 0.42, randf_range(0, 360))
+			if c != null:
+				add_child(c)
+				return
+		"paper_stack":
+			var white := PropFactory.make_toon_material(Color(0.95, 0.97, 1.0), 0.0, 0.65, Color.BLACK, 0.0, 0.014)
+			var folder := PropFactory.make_toon_material(Color(1.0, 0.72, 0.14), 0.0, 0.55, Color(1.0, 0.65, 0.1), 0.25, 0.015)
+			_add_box(Vector3(0.38, 0.14, 0.46), Vector3(0, 0.07, 0), white, Vector3(0, 8, 0))
+			_add_box(Vector3(0.40, 0.04, 0.48), Vector3(0.03, 0.16, -0.02), folder, Vector3(0, -14, 0))
 
 
 func _add_box(size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> void:
@@ -62,25 +58,12 @@ func _add_box(size: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vec
 	add_child(mi)
 
 
-func _add_cyl(radius: float, height: float, pos: Vector3, mat: Material) -> void:
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius * 0.8
-	cm.height = height
-	cm.radial_segments = 10
-	mi.mesh = cm
-	mi.material_override = mat
-	mi.position = pos
-	add_child(mi)
-
-
 func _on_body_entered(body: Node3D) -> void:
 	if _destroyed:
 		return
 	var vel := Vector3.UP * 4.0
 	if body is CharacterBody3D:
-		if body.velocity.length() < 6.0:
+		if body.velocity.length() < 5.5:
 			return
 		vel = body.velocity
 	elif body is RigidBody3D:
@@ -99,8 +82,8 @@ func _on_body_entered(body: Node3D) -> void:
 		"monitor":
 			AudioFX.play_sfx("glass", 0.16, -2.0)
 			FxSpawner.spawn_puff(root, global_position + Vector3(0, 0.3, 0), Color(0.15, 0.85, 1.0), 5, 0.65)
-			GameManager.add_damage(420, "4K Kancelársky monitor")
-			ComicPopup.spawn(root, global_position + Vector3(0, 0.6, 0), "ZZT! -$420", Color(0.2, 0.92, 1.0), 62)
+			GameManager.add_damage(450, "4K Kancelársky monitor")
+			ComicPopup.spawn(root, global_position + Vector3(0, 0.6, 0), "ZZT! -$450", Color(0.2, 0.92, 1.0), 62)
 		"plant":
 			AudioFX.play_sfx("bonk", 0.20, -4.0)
 			FxSpawner.spawn_puff(root, global_position + Vector3(0, 0.4, 0), Color(0.22, 0.85, 0.35), 6, 0.7)
@@ -108,8 +91,8 @@ func _on_body_entered(body: Node3D) -> void:
 			ComicPopup.spawn(root, global_position + Vector3(0, 0.6, 0), "-$260", Color(0.35, 1.0, 0.45), 56)
 		"coffee":
 			AudioFX.play_sfx("bonk", 0.25, -5.0)
-			FxSpawner.spawn_puff(root, global_position + Vector3(0, 0.2, 0), Color(0.45, 0.25, 0.12), 4, 0.5)
-			GameManager.add_damage(18, "Šéfova káva (latte)")
-			ComicPopup.spawn(root, global_position + Vector3(0, 0.4, 0), "KÁVA! -$18", Color(1.0, 0.78, 0.3), 54)
+			FxSpawner.spawn_puff(root, global_position + Vector3(0, 0.2, 0), Color(0.55, 0.30, 0.12), 4, 0.5)
+			GameManager.add_damage(320, "Kávovar šéfa")
+			ComicPopup.spawn(root, global_position + Vector3(0, 0.4, 0), "KÁVA! -$320", Color(1.0, 0.78, 0.3), 56)
 
 	queue_free()

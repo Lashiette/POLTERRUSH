@@ -4,10 +4,12 @@ var _arena: OfficeArena = null
 var _player: PlayerController = null
 var _hud: HudController = null
 var _menu: MenuController = null
+var _elevator_ride: ElevatorRide = null
 var _world_env: WorldEnvironment = null
 var _menu_cam: Camera3D = null
 var _menu_cam_angle: float = 0.0
 var _in_menu: bool = true
+var _in_elevator: bool = false
 
 
 func _ready() -> void:
@@ -16,26 +18,30 @@ func _ready() -> void:
 	_setup_menu_camera()
 	_setup_menu()
 	GameManager.player_died.connect(_on_player_died)
+	GameManager.elevator_entered.connect(_on_elevator_entered)
 	_enter_main_menu()
+
+
+func _exit_tree() -> void:
+	PropFactory.clear_cache()
 
 
 func _process(delta: float) -> void:
 	if _in_menu and _menu_cam != null:
 		_menu_cam_angle += delta * 0.14
-		# Cinematic slow glide through the 3-story sunlit atrium facing the 3rd-floor Soul Vault!
 		var cam_x := sin(_menu_cam_angle) * 9.5
 		var cam_y := 5.4 + sin(_menu_cam_angle * 1.4) * 1.8
 		var cam_z := 2.0 + cos(_menu_cam_angle * 0.7) * 6.0
 		_menu_cam.global_position = Vector3(cam_x, cam_y, cam_z)
-		_menu_cam.look_at(Vector3(0.0, 10.8, -44.0), Vector3.UP)
+		_menu_cam.look_at(Vector3(0.0, 10.8, -45.0), Vector3.UP)
 
 
 func _input(event: InputEvent) -> void:
-	if _in_menu:
+	if _in_menu or _in_elevator:
 		return
 
 	if event.is_action_pressed("restart_floor") and not get_tree().paused:
-		_start_new_floor(false)
+		_start_sector(GameManager.current_sector, GameManager.current_sector > 1)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if GameManager.is_floor_complete:
 			_enter_main_menu()
@@ -46,12 +52,13 @@ func _input(event: InputEvent) -> void:
 
 
 func _setup_environment() -> void:
+	# Neon-Noir Cyberpunk Night Skyscraper Atmosphere!
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.08, 0.20, 0.52)
-	sky_mat.sky_horizon_color = Color(1.0, 0.52, 0.26)
-	sky_mat.ground_bottom_color = Color(0.10, 0.12, 0.20)
-	sky_mat.ground_horizon_color = Color(0.92, 0.46, 0.24)
-	sky_mat.sun_angle_max = 20.0
+	sky_mat.sky_top_color = Color(0.02, 0.03, 0.09)
+	sky_mat.sky_horizon_color = Color(0.24, 0.07, 0.32)
+	sky_mat.ground_bottom_color = Color(0.02, 0.02, 0.05)
+	sky_mat.ground_horizon_color = Color(0.14, 0.06, 0.22)
+	sky_mat.sun_angle_max = 12.0
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -59,43 +66,43 @@ func _setup_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.65
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.26, 0.34, 0.52)
+	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 1.12
 	env.glow_enabled = true
-	env.glow_intensity = 0.68
-	env.glow_bloom = 0.24
-	env.glow_hdr_threshold = 1.02
+	env.glow_intensity = 0.85
+	env.glow_bloom = 0.28
+	env.glow_hdr_threshold = 0.95
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.98, 0.62, 0.40)
-	env.fog_density = 0.0022
-	env.volumetric_fog_density = 0.0065
-	env.volumetric_fog_albedo = Color(1.0, 0.80, 0.62)
-	env.volumetric_fog_emission = Color(0.15, 0.35, 0.50)
-	env.volumetric_fog_emission_energy = 0.08
+	env.fog_light_color = Color(0.18, 0.14, 0.30)
+	env.fog_density = 0.0032
+	env.volumetric_fog_density = 0.0085
+	env.volumetric_fog_albedo = Color(0.32, 0.56, 0.78)
+	env.volumetric_fog_emission = Color(0.06, 0.22, 0.36)
+	env.volumetric_fog_emission_energy = 0.12
 
 	_world_env = WorldEnvironment.new()
 	_world_env.environment = env
 	add_child(_world_env)
 	_apply_graphics_quality(GameManager.graphics_quality)
 
-	# Warm golden sunset sunlight streaming through 3-story panoramic windows
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-26.0, -64.0, 0.0)
-	sun.light_color = Color(1.0, 0.86, 0.68)
-	sun.light_energy = 1.65
-	sun.shadow_enabled = true
-	sun.shadow_bias = 0.025
-	add_child(sun)
+	# Crisp Neon-Noir Moonlight + Warm Cyberpunk Horizon Rim Light!
+	var moon := DirectionalLight3D.new()
+	moon.rotation_degrees = Vector3(-34.0, -58.0, 0.0)
+	moon.light_color = Color(0.68, 0.86, 1.0)
+	moon.light_energy = 1.25
+	moon.shadow_enabled = true
+	moon.shadow_bias = 0.025
+	add_child(moon)
 
-	# Cool Mirror's Edge sky fill light
-	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-60.0, 122.0, 0.0)
-	fill.light_color = Color(0.62, 0.86, 1.0)
-	fill.light_energy = 0.45
-	fill.shadow_enabled = false
-	add_child(fill)
+	var neon_rim := DirectionalLight3D.new()
+	neon_rim.rotation_degrees = Vector3(-22.0, 128.0, 0.0)
+	neon_rim.light_color = Color(1.0, 0.42, 0.55)
+	neon_rim.light_energy = 0.65
+	neon_rim.shadow_enabled = false
+	add_child(neon_rim)
 
 
 func _apply_graphics_quality(level: int) -> void:
@@ -103,28 +110,28 @@ func _apply_graphics_quality(level: int) -> void:
 		return
 	var env := _world_env.environment
 	match level:
-		0: # Low (Max FPS)
+		0:
 			env.ssr_enabled = false
 			env.ssao_enabled = false
 			env.ssil_enabled = false
 			env.volumetric_fog_enabled = false
 			env.glow_enabled = false
-		1: # Medium
+		1:
 			env.ssr_enabled = false
 			env.ssao_enabled = true
 			env.ssao_radius = 1.4
-			env.ssao_intensity = 1.5
+			env.ssao_intensity = 1.6
 			env.ssil_enabled = false
 			env.volumetric_fog_enabled = false
 			env.glow_enabled = true
-		_: # High / Ultra (Default — SSR + SSIL + SSAO + Volumetric Fog + Glow!)
+		_:
 			env.ssr_enabled = true
 			env.ssr_max_steps = 32
 			env.ssao_enabled = true
 			env.ssao_radius = 1.6
-			env.ssao_intensity = 1.8
+			env.ssao_intensity = 1.9
 			env.ssil_enabled = true
-			env.ssil_intensity = 0.85
+			env.ssil_intensity = 0.95
 			env.volumetric_fog_enabled = true
 			env.glow_enabled = true
 
@@ -132,16 +139,17 @@ func _apply_graphics_quality(level: int) -> void:
 func _setup_menu_camera() -> void:
 	_menu_cam = Camera3D.new()
 	_menu_cam.fov = 72.0
-	_menu_cam.far = 340.0
+	_menu_cam.far = 360.0
 	add_child(_menu_cam)
 
 
 func _setup_menu() -> void:
 	_menu = MenuController.new()
 	add_child(_menu)
-	_menu.start_game_requested.connect(func(): _start_new_floor(false))
+	_menu.start_game_requested.connect(func(): _start_sector(1, false))
+	_menu.start_sector2_requested.connect(func(): _start_sector(2, false))
 	_menu.resume_game_requested.connect(_resume_game)
-	_menu.restart_game_requested.connect(func(): _start_new_floor(false))
+	_menu.restart_game_requested.connect(func(): _start_sector(GameManager.current_sector, GameManager.current_sector > 1))
 	_menu.main_menu_requested.connect(_enter_main_menu)
 	_menu.graphics_quality_changed.connect(_apply_graphics_quality)
 
@@ -156,6 +164,9 @@ func _clear_play_objects() -> void:
 	if _hud != null and is_instance_valid(_hud):
 		_hud.queue_free()
 		_hud = null
+	if _elevator_ride != null and is_instance_valid(_elevator_ride):
+		_elevator_ride.queue_free()
+		_elevator_ride = null
 
 	for child in get_children():
 		if child is RigidBody3D or child is ComicPopup or child is MeshInstance3D:
@@ -165,17 +176,17 @@ func _clear_play_objects() -> void:
 func _enter_main_menu() -> void:
 	get_tree().paused = false
 	_in_menu = true
+	_in_elevator = false
 	Engine.time_scale = 1.0
 	_clear_play_objects()
 
-	# Build the live sunlit 3-floor atrium as the animated 3D Main Menu background!
 	_arena = OfficeArena.new()
 	add_child(_arena)
-	_arena.build_floor()
+	_arena.build_sector(1)
 
 	_menu_cam.current = true
 	AudioFX.set_elevator_mode(false)
-	AudioFX.set_slowmo_intensity(0.65) # Atmospheric bassy Synthwave in Main Menu!
+	AudioFX.set_slowmo_intensity(0.65)
 	AudioFX.set_hype_level(0.0)
 	_menu.show_screen(MenuController.Screen.MAIN)
 
@@ -193,15 +204,20 @@ func _resume_game() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _start_new_floor(keep_deaths: bool) -> void:
+func _start_sector(sector_num: int, keep_progress: bool) -> void:
 	get_tree().paused = false
 	_in_menu = false
+	_in_elevator = false
 	_menu.show_screen(MenuController.Screen.NONE)
 	_clear_play_objects()
 
+	# Pre-set boss_alive BEFORE building arena so SoulVault initializes locked!
+	GameManager.boss_alive = true
+	GameManager.current_sector = sector_num
+
 	_arena = OfficeArena.new()
 	add_child(_arena)
-	var enemy_count := _arena.build_floor()
+	var enemy_count := _arena.build_sector(sector_num)
 
 	_player = PlayerController.new()
 	_player.position = Vector3(0.0, 0.4, 15.0)
@@ -210,16 +226,27 @@ func _start_new_floor(keep_deaths: bool) -> void:
 	_hud = HudController.new()
 	add_child(_hud)
 	_hud.bind_player(_player)
-	_hud.restart_requested.connect(func(): _start_new_floor(false))
+	_hud.restart_requested.connect(func(): _start_sector(1, false))
 	_hud.main_menu_requested.connect(_enter_main_menu)
 
-	GameManager.start_floor(enemy_count, keep_deaths)
+	GameManager.start_sector(sector_num, enemy_count, true, keep_progress)
+
+
+func _on_elevator_entered() -> void:
+	_in_elevator = true
+	_clear_play_objects()
+	_elevator_ride = ElevatorRide.new()
+	add_child(_elevator_ride)
+	_elevator_ride.perk_chosen.connect(func(perk_id: String):
+		GameManager.add_perk(perk_id)
+		_start_sector(2, true) # BASS DROP straight into Sector 2: Neon Restaurant Kitchen!
+	)
 
 
 func _on_player_died(_reason: String) -> void:
 	var tw := create_tween()
 	tw.tween_interval(0.32)
 	tw.tween_callback(func():
-		if not _in_menu:
-			_start_new_floor(true)
+		if not _in_menu and not _in_elevator:
+			_start_sector(GameManager.current_sector, true)
 	)

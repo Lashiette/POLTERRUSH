@@ -3,39 +3,48 @@ extends Node
 signal stats_changed
 signal combo_discovered(combo_id: String, combo_name: String)
 signal kill_cam_requested(target_pos: Vector3, label_text: String)
+signal boss_status_changed(boss_name: String, hp: int, max_hp: int)
+signal boss_defeated
+signal vault_claimed(part_id: String, part_name: String, ability_desc: String)
+signal elevator_entered
 signal floor_cleared(summary: Dictionary)
 signal player_died(reason: String)
 
+var current_sector: int = 1 # 1 = Night Office, 2 = Neon Kitchen
 var floor_time: float = 0.0
+var total_run_time: float = 0.0
 var is_running: bool = false
 var is_floor_complete: bool = false
 
-var insurance_damage: int = 0
+var insurance_damage: int = 0 # Cumulative across sectors in a tower run!
 var combo_count: int = 0
 var combo_timer: float = 0.0
 var max_combo: int = 0
-var overload_charge: float = 0.0 # 0..100, fills on kills/combos
+var overload_charge: float = 0.0
 const OVERLOAD_MAX: float = 100.0
 
 var enemies_total: int = 0
 var enemies_remaining: int = 0
+var total_kills_run: int = 0
 var deaths_on_floor: int = 0
+var boss_alive: bool = false
 
-var best_kill_text: String = "Žiadna zatiaľ"
+var best_kill_text: String = "Kancelársky incident"
 var best_kill_score: int = 0
 var best_kill_snapshot: ImageTexture = null
 
 var discovered_combos: Dictionary = {}
 var unlocked_soul_parts: Array[String] = []
+var active_perks: Array[String] = []
 var last_claimed_part_name: String = ""
 var last_claimed_ability: String = ""
 var damage_log: Array[Dictionary] = []
 
 # Live user settings
 var mouse_sensitivity: float = 1.0
-var graphics_quality: int = 2 # 0=Low, 1=Medium, 2=High/Ultra (SSR+SSIL+VolumetricFog)
+var graphics_quality: int = 2 # 0=Low, 1=Medium, 2=High/Ultra
 
-const COMBO_DECAY_TIME: float = 4.2
+const COMBO_DECAY_TIME: float = 4.5
 
 
 func _ready() -> void:
@@ -47,6 +56,7 @@ func _process(delta: float) -> void:
 		return
 	var unscaled_delta := delta / maxf(Engine.time_scale, 0.05)
 	floor_time += unscaled_delta
+	total_run_time += unscaled_delta
 
 	if combo_count > 0:
 		combo_timer -= unscaled_delta
@@ -55,23 +65,33 @@ func _process(delta: float) -> void:
 			emit_signal("stats_changed")
 
 
-func start_floor(total_enemies: int, keep_deaths: bool = false) -> void:
-	floor_time = 0.0
-	is_running = true
-	is_floor_complete = false
+func reset_tower_run() -> void:
+	current_sector = 1
+	total_run_time = 0.0
 	insurance_damage = 0
-	combo_count = 0
-	combo_timer = 0.0
 	max_combo = 0
-	overload_charge = 0.0
-	enemies_total = total_enemies
-	enemies_remaining = total_enemies
-	if not keep_deaths:
-		deaths_on_floor = 0
+	total_kills_run = 0
+	deaths_on_floor = 0
+	active_perks.clear()
 	best_kill_text = "Kancelársky incident"
 	best_kill_score = 0
 	best_kill_snapshot = null
 	damage_log.clear()
+
+
+func start_sector(sector_num: int, total_enemies: int, has_boss: bool, keep_progress: bool = false) -> void:
+	current_sector = sector_num
+	floor_time = 0.0
+	is_running = true
+	is_floor_complete = false
+	combo_count = 0
+	combo_timer = 0.0
+	overload_charge = 0.0
+	enemies_total = total_enemies
+	enemies_remaining = total_enemies
+	boss_alive = has_boss
+	if not keep_progress and sector_num == 1:
+		reset_tower_run()
 	Engine.time_scale = 1.0
 	AudioFX.set_elevator_mode(false)
 	AudioFX.set_slowmo_intensity(0.0)
@@ -89,18 +109,21 @@ func add_damage(amount: int, reason: String) -> void:
 	emit_signal("stats_changed")
 
 
-func register_kill(enemy_name: String, weapon_desc: String, world_pos: Vector3, speed_kmh: float, is_forbidden_combo: bool = false) -> void:
+func register_kill(enemy_name: String, weapon_desc: String, world_pos: Vector3, speed_kmh: float, is_forbidden_combo: bool = false, is_boss: bool = false) -> void:
 	if is_floor_complete:
 		return
 	enemies_remaining = maxi(0, enemies_remaining - 1)
+	total_kills_run += 1
 	combo_count += 1
 	max_combo = maxi(max_combo, combo_count)
 	combo_timer = COMBO_DECAY_TIME
 
-	var charge_gain := 35.0 if is_forbidden_combo else 25.0
+	var charge_gain := 50.0 if has_perk("hyper_overload") else (38.0 if is_forbidden_combo else 26.0)
+	if is_boss:
+		charge_gain = 100.0
 	overload_charge = minf(OVERLOAD_MAX, overload_charge + charge_gain)
 
-	var kill_cost := 3500 + int(speed_kmh * 35.0)
+	var kill_cost := (12000 if is_boss else 3500) + int(speed_kmh * 35.0)
 	if is_forbidden_combo:
 		kill_cost += 4500
 	add_damage(kill_cost, "%s (%s)" % [enemy_name, weapon_desc])
@@ -113,31 +136,20 @@ func register_kill(enemy_name: String, weapon_desc: String, world_pos: Vector3, 
 
 	AudioFX.set_hype_level(clampf(float(combo_count) / 4.0, 0.0, 1.0))
 
-	if is_forbidden_combo or speed_kmh >= 32.0:
-		var tag := "FORBIDDEN KILL!" if is_forbidden_combo else "WIPEOUT!"
+	if is_boss or is_forbidden_combo or speed_kmh >= 34.0:
+		var tag := "MINI-BOSS ZNIČENÝ!" if is_boss else ("FORBIDDEN KILL!" if is_forbidden_combo else "WIPEOUT!")
 		emit_signal("kill_cam_requested", world_pos, tag)
 
+	if is_boss:
+		boss_alive = false
+		emit_signal("boss_status_changed", "", 0, 0)
+		emit_signal("boss_defeated")
+
 	emit_signal("stats_changed")
 
 
-func claim_soul_part(part_id: String, part_name: String, ability_desc: String, world_pos: Vector3) -> void:
-	if is_floor_complete:
-		return
-	if not unlocked_soul_parts.has(part_id):
-		unlocked_soul_parts.append(part_id)
-	last_claimed_part_name = part_name
-	last_claimed_ability = ability_desc
-	add_damage(15000, "Zničená vitrína duše B.O.O. (" + part_name + ")")
-	best_kill_score = maxi(best_kill_score, 15000)
-	if best_kill_snapshot == null:
-		call_deferred("_capture_kill_snapshot")
-	emit_signal("kill_cam_requested", world_pos, part_name)
-	emit_signal("stats_changed")
-	call_deferred("_finish_floor")
-
-
-func has_soul_part(part_id: String) -> bool:
-	return unlocked_soul_parts.has(part_id)
+func update_boss_bar(boss_name: String, hp: int, max_hp: int) -> void:
+	emit_signal("boss_status_changed", boss_name, hp, max_hp)
 
 
 func _capture_kill_snapshot() -> void:
@@ -160,12 +172,53 @@ func register_combo_discovery(combo_id: String, combo_name: String) -> void:
 		emit_signal("combo_discovered", combo_id, combo_name)
 
 
+func add_perk(perk_id: String) -> void:
+	if not active_perks.has(perk_id):
+		active_perks.append(perk_id)
+	emit_signal("stats_changed")
+
+
+func has_perk(perk_id: String) -> bool:
+	return active_perks.has(perk_id)
+
+
+func has_soul_part(part_id: String) -> bool:
+	return unlocked_soul_parts.has(part_id)
+
+
 func consume_overload() -> bool:
 	if overload_charge >= OVERLOAD_MAX:
 		overload_charge = 0.0
 		emit_signal("stats_changed")
 		return true
 	return false
+
+
+func claim_soul_part(part_id: String, part_name: String, ability_desc: String, world_pos: Vector3) -> void:
+	if not unlocked_soul_parts.has(part_id):
+		unlocked_soul_parts.append(part_id)
+	last_claimed_part_name = part_name
+	last_claimed_ability = ability_desc
+	add_damage(15000, "Zničená vitrína duše B.O.O. (" + part_name + ")")
+	if best_kill_snapshot == null:
+		call_deferred("_capture_kill_snapshot")
+	emit_signal("kill_cam_requested", world_pos, part_name)
+	emit_signal("vault_claimed", part_id, part_name, ability_desc)
+	emit_signal("stats_changed")
+
+	# On Sector 2 (current vertical-slice finale), complete the tower run with the grand Insurance Bill!
+	if current_sector >= 2:
+		call_deferred("_finish_tower_run")
+
+
+func trigger_elevator_transition() -> void:
+	if is_floor_complete:
+		return
+	is_running = false
+	Engine.time_scale = 1.0
+	AudioFX.set_slowmo_intensity(0.0)
+	AudioFX.set_elevator_mode(true)
+	emit_signal("elevator_entered")
 
 
 func report_player_death(reason: String) -> void:
@@ -180,22 +233,22 @@ func report_player_death(reason: String) -> void:
 
 func get_style_rank() -> String:
 	var score := insurance_damage + max_combo * 2500 - deaths_on_floor * 4000
-	if floor_time < 35.0 and deaths_on_floor == 0 and score >= 28000:
+	if total_run_time < 95.0 and deaths_on_floor == 0 and score >= 45000:
 		return "S++"
-	if score >= 24000 and deaths_on_floor == 0:
+	if score >= 34000 and deaths_on_floor == 0:
 		return "S+"
-	if score >= 18000:
+	if score >= 24000:
 		return "S"
-	if score >= 13000:
+	if score >= 16000:
 		return "A"
-	if score >= 8000:
+	if score >= 10000:
 		return "B"
-	if score >= 4000:
+	if score >= 5000:
 		return "C"
 	return "D"
 
 
-func _finish_floor() -> void:
+func _finish_tower_run() -> void:
 	if is_floor_complete:
 		return
 	is_floor_complete = true
@@ -204,12 +257,12 @@ func _finish_floor() -> void:
 	AudioFX.set_slowmo_intensity(0.0)
 	AudioFX.set_elevator_mode(true)
 	var summary := {
-		"time": floor_time,
+		"time": total_run_time,
 		"damage": insurance_damage,
 		"max_combo": max_combo,
 		"deaths": deaths_on_floor,
-		"enemies_killed": enemies_total - enemies_remaining,
-		"enemies_total": enemies_total,
+		"enemies_killed": total_kills_run,
+		"enemies_total": 14,
 		"rank": get_style_rank(),
 		"best_kill": best_kill_text,
 		"snapshot": best_kill_snapshot,
@@ -217,6 +270,6 @@ func _finish_floor() -> void:
 		"soul_part_name": last_claimed_part_name,
 		"soul_ability": last_claimed_ability,
 		"humanity_count": unlocked_soul_parts.size(),
-		"seed": "ATRIUM-01-3F",
+		"seed": "TOWER-S1S2-v05",
 	}
 	emit_signal("floor_cleared", summary)

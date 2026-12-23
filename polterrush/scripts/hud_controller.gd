@@ -11,7 +11,9 @@ var _slowmo_vignette: ColorRect
 var _impact_flash_rect: ColorRect
 var _impact_alpha: float = 0.0
 var _markers: HudMarkers
+
 var _timer_label: Label
+var _sector_label: Label
 var _enemies_label: Label
 var _cam_label: Label
 var _damage_label: Label
@@ -19,9 +21,15 @@ var _rank_label: Label
 var _combo_label: Label
 var _overload_bar: ProgressBar
 
+# Top-Center Mini-Boss HP Bar!
+var _boss_box: VBoxContainer
+var _boss_name_lbl: Label
+var _boss_hp_bar: ProgressBar
+
 var _crosshair: Control
 var _target_hint: Label
 var _slowmo_bar: ProgressBar
+var _flight_bar: ProgressBar
 
 var _vessel_label: Label
 var _action_label: Label
@@ -44,6 +52,8 @@ func _ready() -> void:
 	_build_hud()
 	GameManager.stats_changed.connect(_refresh_stats)
 	GameManager.combo_discovered.connect(_on_combo_discovered)
+	GameManager.boss_status_changed.connect(_on_boss_status_changed)
+	GameManager.vault_claimed.connect(_on_vault_claimed)
 	GameManager.player_died.connect(_on_player_died)
 	GameManager.floor_cleared.connect(_on_floor_cleared)
 	_refresh_stats()
@@ -57,7 +67,7 @@ func bind_player(p: PlayerController) -> void:
 
 
 func _on_impact_flash(col: Color) -> void:
-	_impact_alpha = 0.38
+	_impact_alpha = 0.36
 	_impact_flash_rect.color = Color(col.r, col.g, col.b, _impact_alpha)
 	_impact_flash_rect.visible = true
 
@@ -66,7 +76,7 @@ func _process(delta: float) -> void:
 	var unscaled_delta := delta / maxf(Engine.time_scale, 0.05)
 
 	if GameManager.is_running:
-		_timer_label.text = "ČAS: %.2fs" % GameManager.floor_time
+		_timer_label.text = "ČAS: %.2fs" % GameManager.total_run_time
 
 	if _banner_timer > 0.0:
 		_banner_timer -= unscaled_delta
@@ -86,9 +96,10 @@ func _process(delta: float) -> void:
 			speed_mat.set_shader_parameter("intensity", intensity)
 		_slowmo_vignette.visible = bool(st["is_slowmo"])
 		_slowmo_bar.value = float(st["slowmo_ratio"]) * 100.0
+		_flight_bar.value = float(st["flight_ratio"]) * 100.0
 
 		var tgt := String(st["targeted_prop"])
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not GameManager.is_floor_complete:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not GameManager.is_floor_complete and not get_tree().paused:
 			_target_hint.text = "🖱️ KLIKNI DO OKNA PRE OVLÁDANIE MYŠOU"
 			_target_hint.modulate = Color(1.0, 0.92, 0.15)
 		elif not tgt.is_empty():
@@ -105,11 +116,11 @@ func _process(delta: float) -> void:
 				_target_hint.text = "[RMB] HOĎ & PRESKOČ → %s  |  [E] PRILEP" % String(tdata["short"])
 				_target_hint.modulate = Color(0.15, 0.96, 1.0)
 		else:
-			_target_hint.text = ""
+			_target_hint.text = "🪽 LIETANIE [DRŽ SPACE]" if bool(st["is_flying"]) else ""
+			_target_hint.modulate = Color(0.15, 0.96, 1.0)
 
 
 func _build_hud() -> void:
-	# Speed lines full-screen shader
 	_speed_lines_rect = ColorRect.new()
 	_speed_lines_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_speed_lines_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -118,7 +129,6 @@ func _build_hud() -> void:
 	_speed_lines_rect.material = sl_mat
 	add_child(_speed_lines_rect)
 
-	# Slow-Mo cyan tint overlay
 	_slowmo_vignette = ColorRect.new()
 	_slowmo_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_slowmo_vignette.color = Color(0.05, 0.72, 0.95, 0.16)
@@ -126,7 +136,6 @@ func _build_hud() -> void:
 	_slowmo_vignette.visible = false
 	add_child(_slowmo_vignette)
 
-	# 1-frame Impact Flash overlay
 	_impact_flash_rect = ColorRect.new()
 	_impact_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_impact_flash_rect.color = Color(1, 1, 1, 0)
@@ -134,7 +143,6 @@ func _build_hud() -> void:
 	_impact_flash_rect.visible = false
 	add_child(_impact_flash_rect)
 
-	# 2D Screen-space Prop Lock-On Diamonds & Red Agency Enemy Threat Markers
 	_markers = HudMarkers.new()
 	add_child(_markers)
 
@@ -143,14 +151,33 @@ func _build_hud() -> void:
 	tl.position = Vector2(22, 18)
 	add_child(tl)
 
-	_timer_label = _make_label("ČAS: 0.00s", 24, Color(0.1, 0.12, 0.16), Color(1, 1, 1))
-	_enemies_label = _make_label("CIEĽ: ROZBI VITRÍNU DUŠE (3. PODLAŽIE) | LOVCI: 7", 18, Color(1.0, 0.88, 0.14), Color(0.05, 0.05, 0.08))
-	_cam_label = _make_label("[V] 1ST PERSON", 15, Color(0.15, 0.95, 1.0), Color(0.05, 0.05, 0.08))
+	_sector_label = _make_label("SEKTOR 1: NOČNÁ KANCELÁRIA", 16, Color(0.14, 0.96, 1.0), Color(0.03, 0.04, 0.06))
+	_timer_label = _make_label("ČAS: 0.00s", 24, Color(0.98, 0.98, 1.0), Color(0.04, 0.05, 0.08))
+	_enemies_label = _make_label("✋ ĽUDSKOSŤ: 0/5 • LOVCI: 7", 17, Color(1.0, 0.88, 0.14), Color(0.04, 0.05, 0.08))
+	_cam_label = _make_label("[V] 1ST PERSON", 14, Color(0.70, 0.92, 1.0), Color(0.04, 0.05, 0.08))
+	tl.add_child(_sector_label)
 	tl.add_child(_timer_label)
 	tl.add_child(_enemies_label)
 	tl.add_child(_cam_label)
 
-	# TOP-RIGHT PANEL (Insurance Damage + Style Rank + Overload)
+	# TOP-CENTER MINI-BOSS HP BAR
+	_boss_box = VBoxContainer.new()
+	_boss_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_boss_box.offset_left = -260
+	_boss_box.offset_right = 260
+	_boss_box.offset_top = 18
+	_boss_box.visible = false
+	add_child(_boss_box)
+
+	_boss_name_lbl = _make_label("MINI-BOSS", 18, Color(1.0, 0.52, 0.10), Color(0.04, 0.04, 0.06))
+	_boss_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_hp_bar = ProgressBar.new()
+	_boss_hp_bar.custom_minimum_size = Vector2(520, 20)
+	_boss_hp_bar.show_percentage = false
+	_boss_box.add_child(_boss_name_lbl)
+	_boss_box.add_child(_boss_hp_bar)
+
+	# TOP-RIGHT PANEL
 	var tr := VBoxContainer.new()
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	tr.offset_left = -320
@@ -159,17 +186,17 @@ func _build_hud() -> void:
 	tr.alignment = BoxContainer.ALIGNMENT_END
 	add_child(tr)
 
-	_damage_label = _make_label("ŠKODA: $0", 28, Color(1.0, 0.88, 0.1), Color(0.05, 0.05, 0.08))
+	_damage_label = _make_label("ŠKODA: $0", 28, Color(1.0, 0.88, 0.1), Color(0.04, 0.04, 0.08))
 	_damage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_rank_label = _make_label("RANK: D", 34, Color(0.15, 0.95, 1.0), Color(0.05, 0.05, 0.08))
+	_rank_label = _make_label("RANK: D", 32, Color(0.15, 0.95, 1.0), Color(0.04, 0.04, 0.08))
 	_rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_combo_label = _make_label("", 22, Color(1.0, 0.45, 0.1), Color(0.05, 0.05, 0.08))
+	_combo_label = _make_label("", 22, Color(1.0, 0.45, 0.1), Color(0.04, 0.04, 0.08))
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-	var ov_lbl := _make_label("POLTER-OVERLOAD", 13, Color(0.15, 0.95, 1.0), Color(0.05, 0.05, 0.08))
+	var ov_lbl := _make_label("POLTER-OVERLOAD", 12, Color(0.15, 0.95, 1.0), Color(0.04, 0.04, 0.08))
 	ov_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_overload_bar = ProgressBar.new()
-	_overload_bar.custom_minimum_size = Vector2(220, 14)
+	_overload_bar.custom_minimum_size = Vector2(220, 13)
 	_overload_bar.max_value = 100.0
 	_overload_bar.show_percentage = false
 
@@ -179,7 +206,7 @@ func _build_hud() -> void:
 	tr.add_child(ov_lbl)
 	tr.add_child(_overload_bar)
 
-	# CENTER CROSSHAIR & TARGET PROMPT
+	# CENTER CROSSHAIR + SLOWMO & FLIGHT BARS
 	_crosshair = Control.new()
 	_crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -192,27 +219,35 @@ func _build_hud() -> void:
 	_crosshair.add_child(dot)
 
 	_slowmo_bar = ProgressBar.new()
-	_slowmo_bar.size = Vector2(76, 6)
-	_slowmo_bar.position = Vector2(-38, 16)
+	_slowmo_bar.size = Vector2(84, 6)
+	_slowmo_bar.position = Vector2(-42, 16)
 	_slowmo_bar.max_value = 100.0
 	_slowmo_bar.value = 100.0
 	_slowmo_bar.show_percentage = false
 	_crosshair.add_child(_slowmo_bar)
 
+	_flight_bar = ProgressBar.new()
+	_flight_bar.size = Vector2(84, 5)
+	_flight_bar.position = Vector2(-42, 25)
+	_flight_bar.max_value = 100.0
+	_flight_bar.value = 100.0
+	_flight_bar.modulate = Color(0.25, 1.0, 0.72)
+	_flight_bar.show_percentage = false
+	_crosshair.add_child(_flight_bar)
+
 	_target_hint = _make_label("", 18, Color(0.15, 0.96, 1.0), Color(0.04, 0.04, 0.06))
 	_target_hint.set_anchors_preset(Control.PRESET_CENTER)
-	_target_hint.offset_left = -280
-	_target_hint.offset_right = 280
-	_target_hint.offset_top = 34
+	_target_hint.offset_left = -310
+	_target_hint.offset_right = 310
+	_target_hint.offset_top = 38
 	_target_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_target_hint)
 
-	# TOP-CENTER COMBO DISCOVERY BANNER
-	_combo_banner = _make_label("", 28, Color(1.0, 0.85, 0.1), Color(0.04, 0.04, 0.06))
+	_combo_banner = _make_label("", 26, Color(1.0, 0.85, 0.1), Color(0.04, 0.04, 0.06))
 	_combo_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_combo_banner.offset_left = -360
-	_combo_banner.offset_right = 360
-	_combo_banner.offset_top = 82
+	_combo_banner.offset_left = -420
+	_combo_banner.offset_right = 420
+	_combo_banner.offset_top = 86
 	_combo_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_combo_banner.visible = false
 	add_child(_combo_banner)
@@ -227,15 +262,14 @@ func _build_hud() -> void:
 
 	_vessel_label = _make_label("HOLÝ DUCH (1-HIT!)", 24, Color(0.15, 0.96, 1.0), Color(0.04, 0.04, 0.06))
 	_vessel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_action_label = _make_label("LMB: Posadni / Dash", 17, Color(1.0, 1.0, 1.0), Color(0.04, 0.04, 0.06))
+	_action_label = _make_label("LMB: Posadni / Dash", 16, Color(1.0, 1.0, 1.0), Color(0.04, 0.04, 0.06))
 	_action_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var controls := _make_label("WASD Pohyb • Space Skok • LMB Akcia • RMB (Drž) Slow-Mo Preskok • E Prilep Kombo • F Hoď Predmet • V Kamera • R Reštart", 14, Color(0.92, 0.94, 0.98), Color(0.04, 0.04, 0.06))
+	var controls := _make_label("WASD • Space (Drž = Lietanie!) • RMB Slow-Mo Preskok • E Prilep Kombo • LMB Akcia • F Hoď • V Kamera • Esc Pauza", 14, Color(0.88, 0.92, 0.98), Color(0.04, 0.04, 0.06))
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bot.add_child(_vessel_label)
 	bot.add_child(_action_label)
 	bot.add_child(controls)
 
-	# DEATH FLASH OVERLAY (0.25s instant restart!)
 	_death_overlay = ColorRect.new()
 	_death_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_death_overlay.color = Color(0.88, 0.08, 0.12, 0.55)
@@ -264,17 +298,17 @@ func _set_mouse_ignore_recursive(node: Node) -> void:
 func _build_invoice_panel() -> void:
 	_invoice_panel = PanelContainer.new()
 	_invoice_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_invoice_panel.offset_left = -370
-	_invoice_panel.offset_right = 370
-	_invoice_panel.offset_top = -285
-	_invoice_panel.offset_bottom = 285
+	_invoice_panel.offset_left = -380
+	_invoice_panel.offset_right = 380
+	_invoice_panel.offset_top = -290
+	_invoice_panel.offset_bottom = 290
 	_invoice_panel.visible = false
 
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.09, 0.12, 0.95)
+	sb.bg_color = Color(0.06, 0.08, 0.13, 0.96)
 	sb.border_color = Color(1.0, 0.85, 0.1)
 	sb.set_border_width_all(4)
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(12)
 	sb.set_content_margin_all(22)
 	_invoice_panel.add_theme_stylebox_override("panel", sb)
 	add_child(_invoice_panel)
@@ -295,8 +329,8 @@ func _build_invoice_panel() -> void:
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.add_child(left_col)
 
-	_invoice_rank = _make_label("RANK: S++", 44, Color(0.15, 0.96, 1.0), Color.BLACK)
-	_invoice_stats = _make_label("", 18, Color(0.95, 0.96, 0.98), Color.BLACK)
+	_invoice_rank = _make_label("RANK: S++", 40, Color(0.15, 0.96, 1.0), Color.BLACK)
+	_invoice_stats = _make_label("", 17, Color(0.95, 0.96, 0.98), Color.BLACK)
 	left_col.add_child(_invoice_rank)
 	left_col.add_child(_invoice_stats)
 
@@ -328,7 +362,7 @@ func _build_invoice_panel() -> void:
 	inv_btns.add_child(menu_btn)
 
 	var btn := Button.new()
-	btn.text = "⚡ [R] HRAŤ ZNOVA — PREKONAJ ČAS & ŠKODU!"
+	btn.text = "⚡ [R] NOVÝ RUN OD SEKTORA 1 (S ODOMKNUTOU ĽUDSKOSŤOU!)"
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(0, 48)
 	btn.pressed.connect(func(): emit_signal("restart_requested"))
@@ -346,12 +380,30 @@ func _make_label(txt: String, size: int, color: Color, outline_col: Color) -> La
 
 
 func _refresh_stats() -> void:
+	_sector_label.text = "SEKTOR 1: NOČNÁ KANCELÁRIA" if GameManager.current_sector == 1 else "SEKTOR 2: NEÓNOVÁ KUCHYŇA 🔥"
 	var hum := GameManager.unlocked_soul_parts.size()
-	_enemies_label.text = "✋ ĽUDSKOSŤ: %d/5  •  LOVCI B.O.O.: %d / %d" % [hum, GameManager.enemies_remaining, GameManager.enemies_total]
+	_enemies_label.text = "✨ ĽUDSKOSŤ: %d/5  •  LOVCI: %d / %d" % [hum, GameManager.enemies_remaining, GameManager.enemies_total]
 	_damage_label.text = "ŠKODA: $%d" % GameManager.insurance_damage
 	_rank_label.text = "RANK: %s" % GameManager.get_style_rank()
 	_combo_label.text = "COMBO x%d!" % GameManager.combo_count if GameManager.combo_count > 1 else ""
 	_overload_bar.value = GameManager.overload_charge
+
+
+func _on_boss_status_changed(bname: String, hp: int, max_hp: int) -> void:
+	if max_hp <= 0 or hp <= 0:
+		_boss_box.visible = false
+		return
+	_boss_box.visible = true
+	_boss_name_lbl.text = "%s  (%d / %d HP)" % [bname, hp, max_hp]
+	_boss_hp_bar.max_value = float(max_hp)
+	_boss_hp_bar.value = float(hp)
+
+
+func _on_vault_claimed(_pid: String, pname: String, desc: String) -> void:
+	if GameManager.current_sector == 1:
+		_combo_banner.text = "✨ %s ZÍSKANÁ! %s\n▲ DVERE VÝŤAHU SA OTVORILI — VSTOUP DO SEKTORA 2! ▲" % [pname, desc]
+		_combo_banner.visible = true
+		_banner_timer = 6.0
 
 
 func _on_player_state_changed(st: Dictionary) -> void:
@@ -365,9 +417,9 @@ func _on_player_state_changed(st: Dictionary) -> void:
 		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.1))
 		_action_label.text = "ROZBI VŠETKO V CESTE!"
 	elif p.is_empty():
-		_vessel_label.text = "👻 HOLÝ DUCH (1-HIT! RÝCHLO POSADNI PREDMET!)"
+		_vessel_label.text = "👻 HOLÝ DUCH (1-HIT! POSADNI PREDMET ALEBO LEŤ [SPACE])"
 		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.22))
-		_action_label.text = "LMB / RMB: Posadni predmet alebo Phase-Dash"
+		_action_label.text = "LMB / RMB: Posadni predmet  |  Drž SPACE: Lietanie"
 	else:
 		var pdata := ComboSystem.get_prop(p)
 		if not cname.is_empty():
@@ -397,23 +449,23 @@ func _on_player_died(reason: String) -> void:
 
 func _on_floor_cleared(summary: Dictionary) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_boss_box.visible = false
 	_invoice_panel.visible = true
-	_invoice_rank.text = "RANK: %s  (%d/5 ČLOVEKA)" % [String(summary["rank"]), int(summary.get("humanity_count", 1))]
-	_invoice_stats.text = "✋ Získané: %s\nČas sektora: %.2f s\nCelková škoda: $%d\nZlikvidovaní lovci: %d / %d\nMax kombo: x%d | Smrti: %d" % [
-		String(summary.get("soul_part_name", "RUKA")),
+	_invoice_rank.text = "RANK: %s  (%d/5 ČLOVEKA)" % [String(summary["rank"]), int(summary.get("humanity_count", 2))]
+	_invoice_stats.text = "✨ Posledné získané: %s\nCelkový čas (Sektor 1 + 2): %.2f s\nKumulatívna škoda: $%d\nZlikvidovaní lovci: %d\nMax kombo: x%d | Smrti: %d" % [
+		String(summary.get("soul_part_name", "NOHY")),
 		float(summary["time"]),
 		int(summary["damage"]),
 		int(summary.get("enemies_killed", 0)),
-		int(summary.get("enemies_total", 7)),
 		int(summary["max_combo"]),
 		int(summary["deaths"]),
 	]
 	_invoice_best_kill.text = "⚡ %s\n🏆 NAJABSURDNEJŠÍ KILL: %s" % [String(summary.get("soul_ability", "")), String(summary["best_kill"])]
 	var combos: Array = summary["combos_found"]
 	if combos.is_empty():
-		_invoice_combos.text = "💡 TIP: Skús prilepiť [E] Stoličku+Hasičák, Mikrovlnku+Kov alebo Hriankovač+Vodu!"
+		_invoice_combos.text = "💡 TIP: Skús kombá! Stolička+Hasičák, Mikrovlnka+Kov, Fritéza+Voda, Plyn+Hriankovač, Mixér+Kov!"
 	else:
-		_invoice_combos.text = "⚡ Objavované Zakázané kombá (%d/3 v M1): %s" % [combos.size(), ", ".join(combos)]
+		_invoice_combos.text = "⚡ Objavované Zakázané kombá (%d/6): %s" % [combos.size(), ", ".join(combos)]
 	var snap: Texture2D = summary["snapshot"]
 	if snap != null:
 		_invoice_kill_photo.texture = snap

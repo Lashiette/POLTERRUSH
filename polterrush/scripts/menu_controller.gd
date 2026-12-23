@@ -2,6 +2,7 @@ class_name MenuController
 extends CanvasLayer
 
 signal start_game_requested
+signal start_sector2_requested
 signal resume_game_requested
 signal restart_game_requested
 signal main_menu_requested
@@ -122,9 +123,9 @@ func _build_main_panel() -> void:
 	vb.add_theme_constant_override("separation", 12)
 	_main_panel.add_child(vb)
 
-	var tag := _make_lbl("👻 AGENTÚRA B.O.O. — PROTOTYP v0.4", 13, Color(1.0, 0.85, 0.14))
+	var tag := _make_lbl("👻 AGENTÚRA B.O.O. — NEON-NOIR OVERHAUL v0.5", 13, Color(1.0, 0.85, 0.14))
 	var title := _make_lbl("POLTERRUSH", 52, Color(0.14, 0.96, 1.0))
-	var sub := _make_lbl("Posadaj predmety. Zliepaj Zakázané kombá.\nPrebi sa na 3. podlažie a staň sa znova človekom!", 16, Color(0.86, 0.90, 0.96))
+	var sub := _make_lbl("2 Sektory (Kancelária → Výťah → Kuchyňa) • Mini-Bossovia\nReálne 3D modely • Lietanie ducha • 6 Zakázaných komb!", 16, Color(0.86, 0.90, 0.96))
 	vb.add_child(tag)
 	vb.add_child(title)
 	vb.add_child(sub)
@@ -132,12 +133,17 @@ func _build_main_panel() -> void:
 	var sep := HSeparator.new()
 	vb.add_child(sep)
 
-	var play_btn := _make_btn("⚡ HRAŤ — SEKTOR 1 (KANCELÁRIA)", Color(1.0, 0.84, 0.12), true)
+	var play_btn := _make_btn("⚡ HRAŤ — CELÁ VEŽA (SEKTOR 1 → VÝŤAH → KUCHYŇA)", Color(1.0, 0.84, 0.12), true)
 	play_btn.pressed.connect(func():
 		_return_screen = Screen.MAIN
 		show_screen(Screen.BRIEFING)
 	)
-	var help_btn := _make_btn("📖 OVLÁDANIE & ZAKÁZANÉ KOMBÁ")
+	var s2_btn := _make_btn("🔥 RÝCHLY TEST: SEKTOR 2 (NEÓNOVÁ KUCHYŇA)", Color(1.0, 0.42, 0.10))
+	s2_btn.pressed.connect(func():
+		show_screen(Screen.NONE)
+		emit_signal("start_sector2_requested")
+	)
+	var help_btn := _make_btn("📖 OVLÁDANIE & 6 ZAKÁZANÝCH KOMB")
 	help_btn.pressed.connect(func():
 		_return_screen = Screen.MAIN
 		show_screen(Screen.HELP)
@@ -151,6 +157,7 @@ func _build_main_panel() -> void:
 	quit_btn.pressed.connect(func(): get_tree().quit())
 
 	vb.add_child(play_btn)
+	vb.add_child(s2_btn)
 	vb.add_child(help_btn)
 	vb.add_child(set_btn)
 	vb.add_child(quit_btn)
@@ -174,7 +181,7 @@ func _build_briefing_panel() -> void:
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(h)
 
-	var mission := _make_lbl("🎯 CIEĽ: Vyšplhaj sa cez 3 podlažia kancelárskeho átria a rozbi žiariacu VITRÍNU DUŠE na vrchu — získaš späť svoju Prízračnú ruku (1/5 Človeka)!", 17, Color(0.18, 0.96, 1.0))
+	var mission := _make_lbl("🎯 CIEĽ: Prebi sa na 3. podlažie, poraz MINI-BOSSA, rozbi VITRÍNU DUŠE (1/5 Ruka → 2/5 Nohy) a nastúp do PREKLIATEHO VÝŤAHU po perk!", 17, Color(0.18, 0.96, 1.0))
 	mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(mission)
 
@@ -189,7 +196,7 @@ func _build_briefing_panel() -> void:
 	cols.add_child(c1)
 	c1.add_child(_make_lbl("🎮 ZÁKLADNÉ OVLÁDANIE", 19, Color(1.0, 0.85, 0.14)))
 	var ctrl_txt := _make_lbl(
-		"• WASD + SPACE — Pohyb, drift a skok\n• DRŽ [RMB] → NAMIER → PUSŤ\n   Slow-Mo lúč a bleskový preskok do predmetu!\n• [E] alebo [SHIFT] — Magneticky prilep 2. predmet\n• [LMB] — Špeciálna akcia / odpálenie komba\n• [F] — Hoď predmet | [V] — 1st / 3rd kamera\n• [R] — Rýchly reštart | [ESC] — Pauza\n\n💡 TIP: Predmet je tvoj štít! Holý duch = 1-hit.",
+		"• WASD — Pohyb & drift\n• SPACE — Skok | DRŽ [SPACE] VO VZDUCHU = LIETANIE DUCHA!\n• DRŽ [RMB] → NAMIER → PUSŤ\n   Slow-Mo lúč a bleskový preskok do predmetu!\n• [E] alebo [SHIFT] — Magneticky prilep 2. predmet\n• [LMB] — Špeciálna akcia / odpálenie komba\n• [F] — Hoď predmet | [V] — 1st / 3rd kamera | [ESC] — Pauza\n\n💡 TIP: Predmety tvoriace KOMBO žiaria ZLATÝM diamantom!",
 		15,
 		Color(0.92, 0.95, 1.0)
 	)
@@ -201,9 +208,9 @@ func _build_briefing_panel() -> void:
 	c2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c2.add_theme_constant_override("separation", 8)
 	cols.add_child(c2)
-	c2.add_child(_make_lbl("⚡ 3 ZAKÁZANÉ KOMBÁ (PRILEP CEZ [E]!)", 19, Color(1.0, 0.50, 0.12)))
+	c2.add_child(_make_lbl("⚡ 6 ZAKÁZANÝCH KOMB (PRILEP CEZ [E]!)", 19, Color(1.0, 0.50, 0.12)))
 	var combo_txt := _make_lbl(
-		"🟡 STOLIČKA + 🔴 HASIČÁK\n   → TURBO ROCKET DRIFT (extrémna rýchlosť & prerážanie skla)\n\n🔵 MIKROVLNKA + ⚪ KOVOVÝ KÔŠ\n   → PLAZMOVÁ BOMBA (LMB/hod = DING! KABOOM!)\n\n🟢 HRIANKOVAČ + 💧 AUTOMAT NA VODU\n   → ELEKTROŠOK (LMB = 10,000V blesk po celej miestnosti!)\n\n🔥 4 rýchle killy = POLTER-OVERLOAD (Katamari Golem!)",
+		"SEKTOR 1 (KANCELÁRIA):\n🟡 Stolička + 🔴 Hasičák → TURBO ROCKET DRIFT\n🔵 Mikrovlnka + ⚪ Kov → PLAZMOVÁ BOMBA (DING!)\n🟢 Hriankovač + 💧 Voda → ELEKTROŠOK (10,000V!)\n\nSEKTOR 2 (NEÓNOVÁ KUCHYŇA):\n🔥 Fritéza + 💧 Voda → TUKOVÁ OHNIVÁ GUĽA\n💣 Plynová bomba + 🟢 Hriankovač → RAKETOVÉ TORPÉDO\n🌪️ Mixér + ⚪ Kov → KOVOVÝ BEYBLADE",
 		15,
 		Color(0.95, 0.96, 1.0)
 	)

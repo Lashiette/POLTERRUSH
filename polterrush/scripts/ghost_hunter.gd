@@ -12,6 +12,10 @@ var _vacuum_cone: MeshInstance3D = null
 var _aim_timer: float = 0.0
 var _shot_cooldown: float = 1.0
 var _hit_cooldown: float = 0.0
+var _anim_time: float = 0.0
+var _left_leg: Node3D = null
+var _right_leg: Node3D = null
+var _upper_body: Node3D = null
 
 
 func _ready() -> void:
@@ -29,6 +33,9 @@ func _ready() -> void:
 
 	_visual = PropFactory.build_hunter_visual(hunter_type)
 	add_child(_visual)
+	_left_leg = _visual.get_node_or_null("LeftLeg")
+	_right_leg = _visual.get_node_or_null("RightLeg")
+	_upper_body = _visual.get_node_or_null("UpperBody")
 
 	if hunter_type == "sniper":
 		_build_laser()
@@ -112,6 +119,18 @@ func _physics_process(delta: float) -> void:
 		_process_sniper(player, flat_to, dist, delta)
 
 	move_and_slide()
+	_animate_body(delta)
+
+
+func _animate_body(delta: float) -> void:
+	var hspeed := Vector2(velocity.x, velocity.z).length()
+	_anim_time += delta * (10.5 if hspeed > 0.6 else 2.8)
+	if _left_leg != null and _right_leg != null:
+		var swing := sin(_anim_time) * clampf(hspeed / 6.0, 0.0, 1.0) * 0.62
+		_left_leg.rotation.x = swing
+		_right_leg.rotation.x = -swing
+	if _upper_body != null:
+		_upper_body.position.y = absf(sin(_anim_time)) * (0.07 if hspeed > 0.6 else 0.025)
 
 
 func _process_sweeper(player: PlayerController, flat_to: Vector3, dist: float, delta: float) -> void:

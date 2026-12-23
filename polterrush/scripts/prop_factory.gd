@@ -208,29 +208,57 @@ static func build_spectral_hand() -> Node3D:
 
 static func build_hunter_visual(hunter_type: String) -> Node3D:
 	var root := Node3D.new()
-	var suit := make_toon_material(Color(0.10, 0.11, 0.15), 0.15, 0.45, Color.BLACK, 0.0, 0.026, Color(1.0, 0.45, 0.15), 0.75)
-	var accent_color := Color(1.0, 0.40, 0.05) if hunter_type == "sweeper" else Color(1.0, 0.10, 0.22)
-	var accent := make_toon_material(accent_color, 0.2, 0.28, accent_color, 1.1, 0.024, Color(1.0, 0.85, 0.35), 1.0)
-	var visor := make_toon_material(Color(1.0, 0.90, 0.12), 0.0, 0.12, Color(1.0, 0.72, 0.05), 2.4, 0.0)
+	var suit := make_toon_material(Color(0.11, 0.12, 0.16), 0.18, 0.40, Color.BLACK, 0.0, 0.024, Color(1.0, 0.45, 0.15), 0.85)
+	var accent_color := Color(1.0, 0.42, 0.06) if hunter_type == "sweeper" else Color(1.0, 0.10, 0.24)
+	var accent := make_toon_material(accent_color, 0.28, 0.24, accent_color, 1.2, 0.022, Color(1.0, 0.88, 0.38), 1.1)
+	var visor := make_toon_material(Color(1.0, 0.92, 0.16), 0.1, 0.10, Color(1.0, 0.72, 0.06), 2.8, 0.0)
+	var chrome := make_toon_material(Color(0.84, 0.88, 0.94), 0.8, 0.18, Color.BLACK, 0.0, 0.02)
 
-	# Tactical torso & legs
-	_add_box(root, Vector3(0.70, 0.88, 0.44), Vector3(0, 1.08, 0), suit)
-	_add_box(root, Vector3(0.46, 0.34, 0.48), Vector3(0, 1.15, -0.02), accent) # Chest harness
-	_add_box(root, Vector3(0.25, 0.70, 0.27), Vector3(-0.19, 0.35, 0), suit)
-	_add_box(root, Vector3(0.25, 0.70, 0.27), Vector3(0.19, 0.35, 0), suit)
-	# Shoulder pads & helmet
-	_add_box(root, Vector3(0.92, 0.20, 0.48), Vector3(0, 1.46, 0), accent)
-	_add_box(root, Vector3(0.44, 0.44, 0.44), Vector3(0, 1.78, 0), suit)
-	_add_box(root, Vector3(0.38, 0.15, 0.12), Vector3(0, 1.80, -0.21), visor)
+	# Animated Left & Right Leg Pivots (smooth capsule limbs!)
+	for side_info in [{"name": "LeftLeg", "x": -0.19}, {"name": "RightLeg", "x": 0.19}]:
+		var leg_piv := Node3D.new()
+		leg_piv.name = String(side_info["name"])
+		leg_piv.position = Vector3(float(side_info["x"]), 0.76, 0.0)
+		root.add_child(leg_piv)
+		var lmesh := MeshInstance3D.new()
+		var cap := CapsuleMesh.new()
+		cap.radius = 0.13
+		cap.height = 0.76
+		lmesh.mesh = cap
+		lmesh.material_override = suit
+		lmesh.position = Vector3(0, -0.36, 0)
+		leg_piv.add_child(lmesh)
+		_add_box(leg_piv, Vector3(0.24, 0.14, 0.34), Vector3(0, -0.70, -0.05), accent) # Tactical boot
 
-	# Agency Ghost-Buster Gear
+	# Upper Body Pivot (for breathing / stride sway!)
+	var upper := Node3D.new()
+	upper.name = "UpperBody"
+	root.add_child(upper)
+
+	# Sculpted Tactical Torso, Harness & Belt
+	_add_box(upper, Vector3(0.66, 0.76, 0.40), Vector3(0, 1.14, 0), suit)
+	_add_box(upper, Vector3(0.70, 0.14, 0.44), Vector3(0, 0.80, 0), chrome) # Utility belt
+	_add_box(upper, Vector3(0.48, 0.34, 0.45), Vector3(0, 1.18, -0.02), accent) # Chest core plate
+	_add_box(upper, Vector3(0.92, 0.20, 0.46), Vector3(0, 1.48, 0), accent) # Shoulder armor
+
+	# Stylized Helmet & Glowing Tactical Visor
+	_add_sphere(upper, 0.26, Vector3(0, 1.78, 0), suit)
+	_add_box(upper, Vector3(0.40, 0.15, 0.16), Vector3(0, 1.80, -0.20), visor)
+	_add_cyl(upper, 0.025, 0.28, Vector3(-0.22, 1.98, 0.05), chrome) # Radio antenna
+
+	# Arms & Agency Ghost-Buster Gear
+	_add_cyl(upper, 0.10, 0.56, Vector3(-0.42, 1.18, -0.10), suit, Vector3(32, 0, 12))
+	_add_cyl(upper, 0.10, 0.56, Vector3(0.42, 1.18, -0.18), suit, Vector3(58, 0, -8))
+
 	if hunter_type == "sweeper":
-		_add_cyl(root, 0.22, 0.66, Vector3(0, 1.18, 0.34), accent)
-		_add_cyl(root, 0.12, 1.05, Vector3(0.44, 1.04, -0.38), accent, Vector3(90, 0, 0))
-		_add_cyl(root, 0.20, 0.18, Vector3(0.44, 1.04, -0.92), visor, Vector3(90, 0, 0))
+		_add_cyl(upper, 0.21, 0.68, Vector3(0, 1.18, 0.34), accent)
+		_add_cyl(upper, 0.16, 0.12, Vector3(0, 1.54, 0.34), visor) # Glowing tank top
+		_add_cyl(upper, 0.10, 1.05, Vector3(0.44, 1.05, -0.42), chrome, Vector3(90, 0, 0))
+		_add_cyl(upper, 0.21, 0.20, Vector3(0.44, 1.05, -0.96), visor, Vector3(90, 0, 0))
 	else:
-		_add_box(root, Vector3(0.36, 0.56, 0.26), Vector3(0, 1.18, 0.30), accent)
-		_add_box(root, Vector3(0.12, 0.15, 1.25), Vector3(0.42, 1.18, -0.48), accent)
-		_add_box(root, Vector3(0.08, 0.08, 0.35), Vector3(0.42, 1.28, -0.35), visor)
+		_add_box(upper, Vector3(0.36, 0.54, 0.26), Vector3(0, 1.18, 0.30), accent)
+		_add_box(upper, Vector3(0.11, 0.15, 1.30), Vector3(0.42, 1.18, -0.50), chrome)
+		_add_box(upper, Vector3(0.14, 0.08, 0.55), Vector3(0.42, 1.24, -0.45), accent)
+		_add_box(upper, Vector3(0.07, 0.07, 0.32), Vector3(0.42, 1.32, -0.35), visor)
 
 	return root

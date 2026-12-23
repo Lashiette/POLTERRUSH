@@ -16,6 +16,8 @@ var _target_cutoff: float = 20000.0
 var _current_cutoff: float = 20000.0
 var _target_hype_db: float = -40.0
 var _elevator_mode: bool = false
+var _music_volume_linear: float = 0.8
+var _sfx_volume_linear: float = 0.9
 
 
 func _ready() -> void:
@@ -43,14 +45,15 @@ func _process(delta: float) -> void:
 		_current_cutoff = lerpf(_current_cutoff, _target_cutoff, clampf(unscaled_delta * 12.0, 0.0, 1.0))
 		_lowpass_effect.cutoff_hz = _current_cutoff
 
+	var music_offset := linear_to_db(maxf(_music_volume_linear, 0.001))
 	if _music_hype_player != null:
-		var target := -60.0 if _elevator_mode else _target_hype_db
+		var target := -60.0 if _elevator_mode else (_target_hype_db + music_offset)
 		_music_hype_player.volume_db = lerpf(_music_hype_player.volume_db, target, clampf(unscaled_delta * 5.0, 0.0, 1.0))
 	if _music_base_player != null:
-		var base_target := -60.0 if _elevator_mode else -10.0
+		var base_target := -60.0 if _elevator_mode else (-10.0 + music_offset)
 		_music_base_player.volume_db = lerpf(_music_base_player.volume_db, base_target, clampf(unscaled_delta * 6.0, 0.0, 1.0))
 	if _elevator_player != null:
-		var elev_target := -11.0 if _elevator_mode else -60.0
+		var elev_target := (-11.0 + music_offset) if _elevator_mode else -60.0
 		_elevator_player.volume_db = lerpf(_elevator_player.volume_db, elev_target, clampf(unscaled_delta * 6.0, 0.0, 1.0))
 
 
@@ -113,14 +116,22 @@ func set_elevator_mode(enabled: bool) -> void:
 	_elevator_mode = enabled
 
 
+func set_music_volume(linear_val: float) -> void:
+	_music_volume_linear = clampf(linear_val, 0.0, 1.0)
+
+
+func set_sfx_volume(linear_val: float) -> void:
+	_sfx_volume_linear = clampf(linear_val, 0.0, 1.0)
+
+
 func play_sfx(sfx_name: String, pitch_jitter: float = 0.08, volume_offset_db: float = 0.0) -> void:
-	if not _sfx_bank.has(sfx_name):
+	if not _sfx_bank.has(sfx_name) or _sfx_volume_linear <= 0.01:
 		return
 	var p := _sfx_players[_sfx_cursor]
 	_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
 	p.stream = _sfx_bank[sfx_name]
 	p.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
-	p.volume_db = -4.0 + volume_offset_db
+	p.volume_db = -4.0 + volume_offset_db + linear_to_db(_sfx_volume_linear)
 	p.play()
 
 

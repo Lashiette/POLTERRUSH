@@ -12,6 +12,7 @@ func build_floor() -> int:
 	enemy_count = 0
 	_build_atrium_shell()
 	_build_floors_and_ramps()
+	_build_architectural_decor_and_lights()
 	_build_skyline_outside()
 	_build_glass_partitions()
 	_build_desks_and_clutter()
@@ -19,6 +20,28 @@ func build_floor() -> int:
 	_spawn_hunters()
 	_spawn_soul_vault()
 	return enemy_count
+
+
+func _add_arch_wall(size: Vector3, pos: Vector3, color: Color = Color(0.95, 0.96, 0.98)) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	sb.position = pos
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	col.shape = bs
+	sb.add_child(col)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	var wmat := ShaderMaterial.new()
+	wmat.shader = load("res://shaders/arch_wall.gdshader")
+	wmat.set_shader_parameter("wall_color", color)
+	mi.material_override = wmat
+	sb.add_child(mi)
+	add_child(sb)
+	return sb
 
 
 func _add_static_box(size: Vector3, pos: Vector3, color: Color, rot_deg: Vector3 = Vector3.ZERO, outline: float = 0.0, emission: Color = Color.BLACK, emission_e: float = 0.0) -> StaticBody3D:
@@ -99,13 +122,13 @@ func _build_atrium_shell() -> void:
 		_add_decor_box(Vector3(40.0, 0.65, 0.8), Vector3(0, 17.2, z_beam), beam_mat)
 		_add_decor_box(Vector3(24.0, 0.14, 0.42), Vector3(0, 16.8, z_beam), led_mat)
 
-	# South Wall (behind spawn) & North Wall (behind Floor 3 Penthouse)
-	_add_static_box(Vector3(40.0, 18.0, 1.0), Vector3(0, 9.0, 18.5), wall_white)
-	_add_static_box(Vector3(40.0, 18.0, 1.0), Vector3(0, 9.0, -54.5), wall_white)
+	# South Wall (behind spawn) & North Wall (behind Floor 3 Penthouse) using architectural paneled wall shader!
+	_add_arch_wall(Vector3(40.0, 18.0, 1.0), Vector3(0, 9.0, 18.5), wall_white)
+	_add_arch_wall(Vector3(40.0, 18.0, 1.0), Vector3(0, 9.0, -54.5), wall_white)
 
 	# Bold Mirror's Edge Red Vertical Stripes on North Penthouse Wall
-	_add_static_box(Vector3(11.0, 17.0, 0.3), Vector3(-13.5, 8.5, -53.8), accent_red)
-	_add_static_box(Vector3(11.0, 17.0, 0.3), Vector3(13.5, 8.5, -53.8), accent_red)
+	_add_arch_wall(Vector3(11.0, 17.0, 0.3), Vector3(-13.5, 8.5, -53.8), accent_red)
+	_add_arch_wall(Vector3(11.0, 17.0, 0.3), Vector3(13.5, 8.5, -53.8), accent_red)
 
 	# 3-Story Panoramic Skyscraper Windows on East & West!
 	var window_glass_mat := StandardMaterial3D.new()
@@ -149,8 +172,8 @@ func _build_floors_and_ramps() -> void:
 	var wall_white := Color(0.95, 0.96, 0.98)
 
 	# --- FLOOR 1 START CORRIDOR FRAMES ---
-	_add_static_box(Vector3(13.0, 4.2, 0.8), Vector3(-13.0, 2.1, 7.5), wall_white, Vector3.ZERO, 0.015)
-	_add_static_box(Vector3(13.0, 4.2, 0.8), Vector3(13.0, 2.1, 7.5), wall_white, Vector3.ZERO, 0.015)
+	_add_arch_wall(Vector3(13.0, 4.2, 0.8), Vector3(-13.0, 2.1, 7.5), wall_white)
+	_add_arch_wall(Vector3(13.0, 4.2, 0.8), Vector3(13.0, 2.1, 7.5), wall_white)
 	_add_static_box(Vector3(12.2, 0.5, 0.9), Vector3(0, 3.65, 7.5), accent_red)
 
 	var hint := Label3D.new()
@@ -212,43 +235,140 @@ func _build_floors_and_ramps() -> void:
 	add_child(elev_lbl)
 
 
+func _build_architectural_decor_and_lights() -> void:
+	# Real-time ReflectionProbe so marble floors, glass, and chrome reflect the sunlit skyscraper atrium!
+	var probe := ReflectionProbe.new()
+	probe.size = Vector3(44.0, 20.0, 76.0)
+	probe.position = Vector3(0.0, 8.5, -18.0)
+	probe.intensity = 0.85
+	probe.enable_shadows = false
+	add_child(probe)
+
+	# Interior architectural lighting pools (warm sunset accent + crisp cool cyan office ceiling lights)
+	var light_specs := [
+		{"pos": Vector3(0.0, 4.2, 11.0), "col": Color(0.88, 0.96, 1.0), "e": 2.4, "r": 16.0},
+		{"pos": Vector3(0.0, 4.2, -5.0), "col": Color(0.85, 0.94, 1.0), "e": 2.6, "r": 18.0},
+		{"pos": Vector3(14.5, FLOOR_2_Y + 3.4, -22.0), "col": Color(1.0, 0.84, 0.55), "e": 3.4, "r": 16.0}, # Warm Kitchen glow
+		{"pos": Vector3(-13.0, FLOOR_2_Y + 3.4, -22.0), "col": Color(0.80, 0.94, 1.0), "e": 2.6, "r": 16.0},
+		{"pos": Vector3(0.0, FLOOR_3_Y + 4.8, -44.0), "col": Color(1.0, 0.92, 0.75), "e": 3.0, "r": 22.0},
+	]
+	for ls in light_specs:
+		var ol := OmniLight3D.new()
+		ol.position = ls["pos"]
+		ol.light_color = ls["col"]
+		ol.light_energy = float(ls["e"])
+		ol.omni_range = float(ls["r"])
+		ol.omni_attenuation = 1.35
+		add_child(ol)
+
+	# Stylish dark-navy corporate carpet zones on Floor 2 & Floor 3
+	var carpet_mat := StandardMaterial3D.new()
+	carpet_mat.albedo_color = Color(0.14, 0.20, 0.32)
+	carpet_mat.roughness = 0.92
+	_add_decor_box(Vector3(9.5, 0.04, 13.5), Vector3(-13.5, FLOOR_2_Y + 0.02, -22.5), carpet_mat)
+	_add_decor_box(Vector3(14.0, 0.04, 9.0), Vector3(0.0, FLOOR_3_Y + 0.02, -45.5), carpet_mat)
+
+	# Warm modern wood-slat accent panels on Spawn Wall & Floor 3 Executive Wall
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.66, 0.42, 0.22)
+	wood_mat.roughness = 0.52
+	for wx in range(-18, -7, 1):
+		_add_decor_box(Vector3(0.32, 3.8, 0.16), Vector3(float(wx) + 0.4, 2.0, 8.0), wood_mat)
+		_add_decor_box(Vector3(0.32, 3.8, 0.16), Vector3(float(-wx) - 0.4, 2.0, 8.0), wood_mat)
+
+	# Sleek glass balcony railings with chrome handrails along Floor 2 & Floor 3 atrium edges!
+	var rail_glass := StandardMaterial3D.new()
+	rail_glass.albedo_color = Color(0.55, 0.90, 1.0, 0.22)
+	rail_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rail_glass.roughness = 0.08
+	var chrome := StandardMaterial3D.new()
+	chrome.albedo_color = Color(0.88, 0.92, 0.96)
+	chrome.metallic = 0.85
+	chrome.roughness = 0.16
+	for rail_spec in [
+		{"pos": Vector3(-13.0, FLOOR_2_Y + 0.55, -14.1), "size": Vector3(12.4, 1.0, 0.08)},
+		{"pos": Vector3(13.0, FLOOR_2_Y + 0.55, -14.1), "size": Vector3(12.4, 1.0, 0.08)},
+		{"pos": Vector3(-12.0, FLOOR_3_Y + 0.55, -37.6), "size": Vector3(13.5, 1.0, 0.08)},
+		{"pos": Vector3(12.0, FLOOR_3_Y + 0.55, -37.6), "size": Vector3(13.5, 1.0, 0.08)},
+	]:
+		var rp: Vector3 = rail_spec["pos"]
+		var rs: Vector3 = rail_spec["size"]
+		_add_decor_box(rs, rp, rail_glass)
+		_add_decor_box(Vector3(rs.x, 0.08, 0.14), rp + Vector3(0, 0.52, 0), chrome)
+
+	# Satirical Corporate B.O.O. Wall Posters (world-building + diegetic combo hints!)
+	_add_office_poster(Vector3(-11.5, 2.5, 7.95), Vector3.ZERO, "⚠️ OZNAM AGENTÚRY B.O.O.\nNEVKLADAJ KOV DO MIKROVLNKY!\n(HROZÍ PLAZMOVÝ VÝBUCH)", Color(0.85, 0.22, 1.0))
+	_add_office_poster(Vector3(11.5, 2.5, 7.95), Vector3.ZERO, "⚠️ BEZPEČNOSŤ PRÁCE\nHRIANKOVAČ NEPATRÍ K VODE!\n(10,000V ELEKTROŠOK)", Color(0.12, 0.94, 1.0))
+	_add_office_poster(Vector3(-13.5, FLOOR_3_Y + 3.2, -53.55), Vector3.ZERO, "🏆 ZAMESTNANEC MESIACA\nVYSÁVAČ #04 — 42 DUCHOV", Color(1.0, 0.84, 0.14))
+
+
+func _add_office_poster(pos: Vector3, rot_deg: Vector3, text: String, accent: Color) -> void:
+	var frame := StandardMaterial3D.new()
+	frame.albedo_color = Color(0.08, 0.10, 0.14)
+	var bg := StandardMaterial3D.new()
+	bg.albedo_color = Color(0.14, 0.17, 0.24)
+	bg.emission_enabled = true
+	bg.emission = accent * 0.25
+	bg.emission_energy_multiplier = 0.6
+	var pnode := Node3D.new()
+	pnode.position = pos
+	pnode.rotation_degrees = rot_deg
+	add_child(pnode)
+
+	var fm := MeshInstance3D.new()
+	var fb := BoxMesh.new()
+	fb.size = Vector3(3.6, 2.1, 0.08)
+	fm.mesh = fb
+	fm.material_override = frame
+	pnode.add_child(fm)
+
+	var bm := MeshInstance3D.new()
+	var bb := BoxMesh.new()
+	bb.size = Vector3(3.3, 1.82, 0.10)
+	bm.mesh = bb
+	bm.material_override = bg
+	pnode.add_child(bm)
+
+	var lbl := Label3D.new()
+	lbl.text = text
+	lbl.font_size = 38
+	lbl.outline_size = 10
+	lbl.modulate = accent
+	lbl.position = Vector3(0, 0, 0.07)
+	pnode.add_child(lbl)
+
+
 func _build_skyline_outside() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
+	var facade_shader: Shader = load("res://shaders/skyscraper_facade.gdshader")
 	var bldg_cols := [
-		Color(0.20, 0.24, 0.34),
-		Color(0.28, 0.32, 0.44),
-		Color(0.16, 0.19, 0.28),
-		Color(0.36, 0.34, 0.46),
+		Color(0.14, 0.18, 0.28),
+		Color(0.18, 0.22, 0.34),
+		Color(0.12, 0.14, 0.22),
+		Color(0.24, 0.22, 0.34),
 	]
-	var win_glow_warm := StandardMaterial3D.new()
-	win_glow_warm.albedo_color = Color(1.0, 0.78, 0.35)
-	win_glow_warm.emission_enabled = true
-	win_glow_warm.emission = Color(1.0, 0.70, 0.25)
-	win_glow_warm.emission_energy_multiplier = 2.0
-	win_glow_warm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-
-	var win_glow_cyan := StandardMaterial3D.new()
-	win_glow_cyan.albedo_color = Color(0.25, 0.92, 1.0)
-	win_glow_cyan.emission_enabled = true
-	win_glow_cyan.emission = Color(0.18, 0.85, 1.0)
-	win_glow_cyan.emission_energy_multiplier = 2.2
-	win_glow_cyan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var beacon_red := StandardMaterial3D.new()
+	beacon_red.albedo_color = Color(1.0, 0.18, 0.14)
+	beacon_red.emission_enabled = true
+	beacon_red.emission = Color(1.0, 0.15, 0.12)
+	beacon_red.emission_energy_multiplier = 3.2
+	beacon_red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	for side in [-1.0, 1.0]:
-		for i in range(12):
-			var bx: float = side * rng.randf_range(34.0, 76.0)
-			var bz: float = rng.randf_range(-82.0, 32.0)
-			var bw: float = rng.randf_range(9.0, 18.0)
-			var bd: float = rng.randf_range(9.0, 18.0)
-			var bh: float = rng.randf_range(50.0, 125.0)
-			var bmat := StandardMaterial3D.new()
-			bmat.albedo_color = bldg_cols[i % bldg_cols.size()]
-			bmat.roughness = 0.7
-			_add_decor_box(Vector3(bw, bh, bd), Vector3(bx, bh * 0.5 - 35.0, bz), bmat)
-			var stripe_mat := win_glow_cyan if (i % 3 == 0) else win_glow_warm
-			_add_decor_box(Vector3(bw + 0.3, 0.85, bd + 0.3), Vector3(bx, bh - 36.5, bz), stripe_mat)
-			_add_decor_box(Vector3(bw + 0.2, 1.3, bd * 0.65), Vector3(bx, rng.randf_range(2.0, 22.0), bz), stripe_mat)
+		for i in range(14):
+			var bx: float = side * rng.randf_range(34.0, 82.0)
+			var bz: float = rng.randf_range(-88.0, 34.0)
+			var bw: float = rng.randf_range(9.0, 19.0)
+			var bd: float = rng.randf_range(9.0, 19.0)
+			var bh: float = rng.randf_range(55.0, 138.0)
+			var bmat := ShaderMaterial.new()
+			bmat.shader = facade_shader
+			bmat.set_shader_parameter("base_color", bldg_cols[i % bldg_cols.size()])
+			bmat.set_shader_parameter("seed_offset", float(i) * 3.17 + side * 7.0)
+			_add_decor_box(Vector3(bw, bh, bd), Vector3(bx, bh * 0.5 - 38.0, bz), bmat)
+			# Glowing rooftop antenna / aviation beacon
+			_add_decor_box(Vector3(0.45, 5.5, 0.45), Vector3(bx, bh - 35.5, bz), beacon_red)
 
 
 func _build_glass_partitions() -> void:

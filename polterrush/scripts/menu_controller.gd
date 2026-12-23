@@ -1,0 +1,412 @@
+class_name MenuController
+extends CanvasLayer
+
+signal start_game_requested
+signal resume_game_requested
+signal restart_game_requested
+signal main_menu_requested
+signal graphics_quality_changed(level: int)
+
+enum Screen { NONE, MAIN, BRIEFING, PAUSE, HELP, SETTINGS }
+
+var current_screen: Screen = Screen.MAIN
+var _return_screen: Screen = Screen.MAIN
+
+var _backdrop: ColorRect
+var _main_panel: PanelContainer
+var _briefing_panel: PanelContainer
+var _pause_panel: PanelContainer
+var _help_panel: PanelContainer
+var _settings_panel: PanelContainer
+
+var _sens_value_lbl: Label
+var _music_value_lbl: Label
+var _sfx_value_lbl: Label
+var _gfx_buttons: Array[Button] = []
+
+
+func _ready() -> void:
+	layer = 30
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_ui()
+	show_screen(Screen.MAIN)
+
+
+func show_screen(screen: Screen) -> void:
+	current_screen = screen
+	var any_visible := screen != Screen.NONE
+	_backdrop.visible = any_visible and screen != Screen.MAIN
+	_main_panel.visible = (screen == Screen.MAIN)
+	_briefing_panel.visible = (screen == Screen.BRIEFING)
+	_pause_panel.visible = (screen == Screen.PAUSE)
+	_help_panel.visible = (screen == Screen.HELP)
+	_settings_panel.visible = (screen == Screen.SETTINGS)
+
+	if any_visible:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _build_ui() -> void:
+	# Soft dark blurred-feel backdrop for Pause / Briefing / Settings
+	_backdrop = ColorRect.new()
+	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.color = Color(0.03, 0.05, 0.09, 0.72)
+	add_child(_backdrop)
+
+	_build_main_panel()
+	_build_briefing_panel()
+	_build_pause_panel()
+	_build_help_panel()
+	_build_settings_panel()
+
+
+func _make_card_style(border_col: Color = Color(0.12, 0.94, 1.0)) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.08, 0.13, 0.92)
+	sb.border_color = border_col
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(12)
+	sb.set_content_margin_all(26)
+	return sb
+
+
+func _make_btn(text: String, accent: Color = Color(0.12, 0.88, 1.0), primary: bool = false) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(0, 50 if primary else 44)
+	btn.add_theme_font_size_override("font_size", 21 if primary else 18)
+
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = accent if primary else Color(0.12, 0.15, 0.22, 0.95)
+	normal.border_color = accent
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(8)
+	normal.set_content_margin_all(10)
+
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = accent.lightened(0.18) if primary else Color(0.18, 0.24, 0.34, 1.0)
+	hover.border_color = Color(1.0, 0.92, 0.22)
+
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = accent.darkened(0.15)
+
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_color_override("font_color", Color(0.04, 0.05, 0.08) if primary else Color(0.95, 0.97, 1.0))
+	btn.add_theme_color_override("font_hover_color", Color(0.04, 0.05, 0.08) if primary else Color(1.0, 0.94, 0.28))
+	return btn
+
+
+func _make_lbl(txt: String, size: int, color: Color = Color(0.95, 0.97, 1.0)) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07))
+	l.add_theme_constant_override("outline_size", 4)
+	return l
+
+
+func _build_main_panel() -> void:
+	_main_panel = PanelContainer.new()
+	_main_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	_main_panel.offset_left = 56
+	_main_panel.offset_right = 510
+	_main_panel.offset_top = -245
+	_main_panel.offset_bottom = 245
+	_main_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.12, 0.95, 1.0)))
+	add_child(_main_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	_main_panel.add_child(vb)
+
+	var tag := _make_lbl("👻 AGENTÚRA B.O.O. — PROTOTYP v0.4", 13, Color(1.0, 0.85, 0.14))
+	var title := _make_lbl("POLTERRUSH", 52, Color(0.14, 0.96, 1.0))
+	var sub := _make_lbl("Posadaj predmety. Zliepaj Zakázané kombá.\nPrebi sa na 3. podlažie a staň sa znova človekom!", 16, Color(0.86, 0.90, 0.96))
+	vb.add_child(tag)
+	vb.add_child(title)
+	vb.add_child(sub)
+
+	var sep := HSeparator.new()
+	vb.add_child(sep)
+
+	var play_btn := _make_btn("⚡ HRAŤ — SEKTOR 1 (KANCELÁRIA)", Color(1.0, 0.84, 0.12), true)
+	play_btn.pressed.connect(func():
+		_return_screen = Screen.MAIN
+		show_screen(Screen.BRIEFING)
+	)
+	var help_btn := _make_btn("📖 OVLÁDANIE & ZAKÁZANÉ KOMBÁ")
+	help_btn.pressed.connect(func():
+		_return_screen = Screen.MAIN
+		show_screen(Screen.HELP)
+	)
+	var set_btn := _make_btn("⚙️ NASTAVENIA (GRAFIKA / MYŠ / ZVUK)")
+	set_btn.pressed.connect(func():
+		_return_screen = Screen.MAIN
+		show_screen(Screen.SETTINGS)
+	)
+	var quit_btn := _make_btn("❌ UKONČIŤ HRU", Color(1.0, 0.30, 0.24))
+	quit_btn.pressed.connect(func(): get_tree().quit())
+
+	vb.add_child(play_btn)
+	vb.add_child(help_btn)
+	vb.add_child(set_btn)
+	vb.add_child(quit_btn)
+
+
+func _build_briefing_panel() -> void:
+	_briefing_panel = PanelContainer.new()
+	_briefing_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_briefing_panel.offset_left = -430
+	_briefing_panel.offset_right = 430
+	_briefing_panel.offset_top = -275
+	_briefing_panel.offset_bottom = 275
+	_briefing_panel.add_theme_stylebox_override("panel", _make_card_style(Color(1.0, 0.85, 0.12)))
+	add_child(_briefing_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	_briefing_panel.add_child(vb)
+
+	var h := _make_lbl("📋 RÝCHLA NÁPOVEDA PRED ŠTARTOM — SEKTOR 1", 26, Color(1.0, 0.88, 0.14))
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(h)
+
+	var mission := _make_lbl("🎯 CIEĽ: Vyšplhaj sa cez 3 podlažia kancelárskeho átria a rozbi žiariacu VITRÍNU DUŠE na vrchu — získaš späť svoju Prízračnú ruku (1/5 Človeka)!", 17, Color(0.18, 0.96, 1.0))
+	mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(mission)
+
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 24)
+	vb.add_child(cols)
+
+	# Left Column: Controls
+	var c1 := VBoxContainer.new()
+	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c1.add_theme_constant_override("separation", 6)
+	cols.add_child(c1)
+	c1.add_child(_make_lbl("🎮 ZÁKLADNÉ OVLÁDANIE", 19, Color(1.0, 0.85, 0.14)))
+	var ctrl_txt := _make_lbl(
+		"• WASD + SPACE — Pohyb, drift a skok\n• DRŽ [RMB] → NAMIER → PUSŤ\n   Slow-Mo lúč a bleskový preskok do predmetu!\n• [E] alebo [SHIFT] — Magneticky prilep 2. predmet\n• [LMB] — Špeciálna akcia / odpálenie komba\n• [F] — Hoď predmet | [V] — 1st / 3rd kamera\n• [R] — Rýchly reštart | [ESC] — Pauza\n\n💡 TIP: Predmet je tvoj štít! Holý duch = 1-hit.",
+		15,
+		Color(0.92, 0.95, 1.0)
+	)
+	ctrl_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c1.add_child(ctrl_txt)
+
+	# Right Column: Forbidden Combos
+	var c2 := VBoxContainer.new()
+	c2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c2.add_theme_constant_override("separation", 8)
+	cols.add_child(c2)
+	c2.add_child(_make_lbl("⚡ 3 ZAKÁZANÉ KOMBÁ (PRILEP CEZ [E]!)", 19, Color(1.0, 0.50, 0.12)))
+	var combo_txt := _make_lbl(
+		"🟡 STOLIČKA + 🔴 HASIČÁK\n   → TURBO ROCKET DRIFT (extrémna rýchlosť & prerážanie skla)\n\n🔵 MIKROVLNKA + ⚪ KOVOVÝ KÔŠ\n   → PLAZMOVÁ BOMBA (LMB/hod = DING! KABOOM!)\n\n🟢 HRIANKOVAČ + 💧 AUTOMAT NA VODU\n   → ELEKTROŠOK (LMB = 10,000V blesk po celej miestnosti!)\n\n🔥 4 rýchle killy = POLTER-OVERLOAD (Katamari Golem!)",
+		15,
+		Color(0.95, 0.96, 1.0)
+	)
+	combo_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c2.add_child(combo_txt)
+
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 16)
+	vb.add_child(btns)
+
+	var back_btn := _make_btn("← SPÄŤ DO MENU")
+	back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back_btn.pressed.connect(func(): show_screen(Screen.MAIN))
+
+	var go_btn := _make_btn("⚡ ROZBIŤ KANCELÁRIU! (ŠTART)", Color(0.14, 0.96, 1.0), true)
+	go_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go_btn.pressed.connect(func():
+		show_screen(Screen.NONE)
+		emit_signal("start_game_requested")
+	)
+
+	btns.add_child(back_btn)
+	btns.add_child(go_btn)
+
+
+func _build_pause_panel() -> void:
+	_pause_panel = PanelContainer.new()
+	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_pause_panel.offset_left = -220
+	_pause_panel.offset_right = 220
+	_pause_panel.offset_top = -215
+	_pause_panel.offset_bottom = 215
+	_pause_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.12, 0.95, 1.0)))
+	add_child(_pause_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 11)
+	_pause_panel.add_child(vb)
+
+	var h := _make_lbl("⏸️ PAUZA", 34, Color(0.14, 0.96, 1.0))
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(h)
+
+	var res_btn := _make_btn("▶ POKRAČOVAŤ", Color(0.14, 0.96, 1.0), true)
+	res_btn.pressed.connect(func():
+		show_screen(Screen.NONE)
+		emit_signal("resume_game_requested")
+	)
+	var rst_btn := _make_btn("🔄 REŠTART SEKTORA [R]")
+	rst_btn.pressed.connect(func():
+		show_screen(Screen.NONE)
+		emit_signal("restart_game_requested")
+	)
+	var hlp_btn := _make_btn("📖 NÁPOVEDA & KOMBÁ")
+	hlp_btn.pressed.connect(func():
+		_return_screen = Screen.PAUSE
+		show_screen(Screen.HELP)
+	)
+	var set_btn := _make_btn("⚙️ NASTAVENIA")
+	set_btn.pressed.connect(func():
+		_return_screen = Screen.PAUSE
+		show_screen(Screen.SETTINGS)
+	)
+	var menu_btn := _make_btn("🏠 HLAVNÉ MENU", Color(1.0, 0.42, 0.16))
+	menu_btn.pressed.connect(func():
+		emit_signal("main_menu_requested")
+		show_screen(Screen.MAIN)
+	)
+
+	vb.add_child(res_btn)
+	vb.add_child(rst_btn)
+	vb.add_child(hlp_btn)
+	vb.add_child(set_btn)
+	vb.add_child(menu_btn)
+
+
+func _build_help_panel() -> void:
+	_help_panel = PanelContainer.new()
+	_help_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_help_panel.offset_left = -390
+	_help_panel.offset_right = 390
+	_help_panel.offset_top = -255
+	_help_panel.offset_bottom = 255
+	_help_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.14, 0.96, 1.0)))
+	add_child(_help_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	_help_panel.add_child(vb)
+
+	var h := _make_lbl("📖 OVLÁDANIE & ENCYKLOPÉDIA ZAKÁZANÝCH KOMB", 24, Color(1.0, 0.86, 0.12))
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(h)
+
+	var info := _make_lbl(
+		"OVLÁDANIE:\n" +
+		"• WASD + Space: Pohyb a skok   • V: Prepnutie 1st / 3rd Person kamery\n" +
+		"• RMB (drž & pusť): Slow-Mo zameranie + 3D grapple skok do predmetu (starý letí ako projektil!)\n" +
+		"• E / Shift: Magneticky prilep 2. predmet na pravý bok (Zlatý diamant = Zakázané kombo!)\n" +
+		"• LMB: Špeciálna akcia predmetu / komba   • F: Hoď predmet   • R: Instant reštart\n\n" +
+		"ZAKÁZANÉ KOMBÁ (SEKTOR 1 — KANCELÁRIA):\n" +
+		"1. 🟡 Stolička + 🔴 Hasičák = TURBO ROCKET DRIFT (extrémny boost a prerážanie stien)\n" +
+		"2. 🔵 Mikrovlnka + ⚪ Kovový kôš = PLAZMOVÁ MIKROVLNKA (masívny DING! výbuch v okruhu 9 m)\n" +
+		"3. 🟢 Hriankovač + 💧 Automat na vodu = ELEKTROŠOKOVÝ KÚPEĽ (10,000V blesk + mega skok)\n\n" +
+		"VERTIKÁLNY TIP: Hriankovač ťa vystrelí priamo hore na 2./3. podlažie, alebo podrž RMB na predmet na hornej hrane a preskoč tam priamo vzduchom!",
+		15,
+		Color(0.93, 0.96, 1.0)
+	)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(info)
+
+	var back := _make_btn("← SPÄŤ", Color(0.14, 0.96, 1.0), true)
+	back.pressed.connect(func(): show_screen(_return_screen))
+	vb.add_child(back)
+
+
+func _build_settings_panel() -> void:
+	_settings_panel = PanelContainer.new()
+	_settings_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_settings_panel.offset_left = -310
+	_settings_panel.offset_right = 310
+	_settings_panel.offset_top = -235
+	_settings_panel.offset_bottom = 235
+	_settings_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.14, 0.96, 1.0)))
+	add_child(_settings_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	_settings_panel.add_child(vb)
+
+	var h := _make_lbl("⚙️ NASTAVENIA", 28, Color(0.14, 0.96, 1.0))
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(h)
+
+	# Mouse sensitivity slider
+	_sens_value_lbl = _make_lbl("Citlivosť myši: 1.00x", 16)
+	var sens_sl := HSlider.new()
+	sens_sl.min_value = 0.4
+	sens_sl.max_value = 2.4
+	sens_sl.step = 0.05
+	sens_sl.value = GameManager.mouse_sensitivity
+	sens_sl.value_changed.connect(func(v: float):
+		GameManager.mouse_sensitivity = v
+		_sens_value_lbl.text = "Citlivosť myši: %.2fx" % v
+	)
+	vb.add_child(_sens_value_lbl)
+	vb.add_child(sens_sl)
+
+	# Music volume slider
+	_music_value_lbl = _make_lbl("Hlasitosť hudby: 80%", 16)
+	var mus_sl := HSlider.new()
+	mus_sl.min_value = 0.0
+	mus_sl.max_value = 1.0
+	mus_sl.step = 0.05
+	mus_sl.value = 0.8
+	mus_sl.value_changed.connect(func(v: float):
+		AudioFX.set_music_volume(v)
+		_music_value_lbl.text = "Hlasitosť hudby: %d%%" % int(round(v * 100.0))
+	)
+	vb.add_child(_music_value_lbl)
+	vb.add_child(mus_sl)
+
+	# SFX volume slider
+	_sfx_value_lbl = _make_lbl("Hlasitosť SFX: 90%", 16)
+	var sfx_sl := HSlider.new()
+	sfx_sl.min_value = 0.0
+	sfx_sl.max_value = 1.0
+	sfx_sl.step = 0.05
+	sfx_sl.value = 0.9
+	sfx_sl.value_changed.connect(func(v: float):
+		AudioFX.set_sfx_volume(v)
+		_sfx_value_lbl.text = "Hlasitosť SFX: %d%%" % int(round(v * 100.0))
+	)
+	vb.add_child(_sfx_value_lbl)
+	vb.add_child(sfx_sl)
+
+	# Graphics Quality Preset
+	vb.add_child(_make_lbl("Kvalita grafiky (Odrazy SSR / SSIL / Hmla):", 16, Color(1.0, 0.86, 0.14)))
+	var gfx_row := HBoxContainer.new()
+	gfx_row.add_theme_constant_override("separation", 10)
+	vb.add_child(gfx_row)
+
+	var names := ["NÍZKA (FPS)", "STREDNÁ", "VYSOKÁ (ULTRA)"]
+	_gfx_buttons.clear()
+	for i in range(3):
+		var b := _make_btn(names[i])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var idx := i
+		b.pressed.connect(func():
+			GameManager.graphics_quality = idx
+			_refresh_gfx_buttons()
+			emit_signal("graphics_quality_changed", idx)
+		)
+		gfx_row.add_child(b)
+		_gfx_buttons.append(b)
+	_refresh_gfx_buttons()
+
+	var back := _make_btn("← ULOŽIŤ & SPÄŤ", Color(0.14, 0.96, 1.0), true)
+	back.pressed.connect(func(): show_screen(_return_screen))
+	vb.add_child(back)
+
+
+func _refresh_gfx_buttons() -> void:
+	for i in range(_gfx_buttons.size()):
+		var active := (i == GameManager.graphics_quality)
+		_gfx_buttons[i].modulate = Color(1.0, 0.92, 0.25) if active else Color(0.75, 0.80, 0.88)

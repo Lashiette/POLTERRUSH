@@ -2,6 +2,7 @@ class_name HudController
 extends CanvasLayer
 
 signal restart_requested
+signal main_menu_requested
 
 var _player: PlayerController = null
 
@@ -316,11 +317,22 @@ func _build_invoice_panel() -> void:
 	vbox.add_child(_invoice_best_kill)
 	vbox.add_child(_invoice_combos)
 
+	var inv_btns := HBoxContainer.new()
+	inv_btns.add_theme_constant_override("separation", 12)
+	vbox.add_child(inv_btns)
+
+	var menu_btn := Button.new()
+	menu_btn.text = "🏠 HLAVNÉ MENU"
+	menu_btn.custom_minimum_size = Vector2(180, 48)
+	menu_btn.pressed.connect(func(): emit_signal("main_menu_requested"))
+	inv_btns.add_child(menu_btn)
+
 	var btn := Button.new()
 	btn.text = "⚡ [R] HRAŤ ZNOVA — PREKONAJ ČAS & ŠKODU!"
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.custom_minimum_size = Vector2(0, 48)
 	btn.pressed.connect(func(): emit_signal("restart_requested"))
-	vbox.add_child(btn)
+	inv_btns.add_child(btn)
 
 
 func _make_label(txt: String, size: int, color: Color, outline_col: Color) -> Label:

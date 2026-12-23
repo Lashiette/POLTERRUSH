@@ -31,6 +31,10 @@ var last_claimed_part_name: String = ""
 var last_claimed_ability: String = ""
 var damage_log: Array[Dictionary] = []
 
+# Live user settings
+var mouse_sensitivity: float = 1.0
+var graphics_quality: int = 2 # 0=Low, 1=Medium, 2=High/Ultra (SSR+SSIL+VolumetricFog)
+
 const COMBO_DECAY_TIME: float = 4.2
 
 

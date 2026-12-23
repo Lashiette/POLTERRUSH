@@ -108,6 +108,15 @@ func _build_visual() -> void:
 	add_child(_part_pivot)
 	_part_pivot.add_child(PropFactory.build_spectral_hand())
 
+	# Real physical light illuminating the 3rd-Floor Penthouse & SSR floor reflections!
+	var vault_light := OmniLight3D.new()
+	vault_light.light_color = Color(1.0, 0.88, 0.35)
+	vault_light.light_energy = 5.5
+	vault_light.omni_range = 16.0
+	vault_light.omni_attenuation = 1.4
+	vault_light.position = Vector3(0, 2.1, 0)
+	add_child(vault_light)
+
 	# Bright 3D Floating Label visible across the Atrium
 	var lbl := Label3D.new()
 	lbl.text = "✋ TVOJA DUŠA: RUKA (1/5)\nROZBI VITRÍNU!"

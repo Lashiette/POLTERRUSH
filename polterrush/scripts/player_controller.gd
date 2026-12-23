@@ -218,8 +218,9 @@ func _input(event: InputEvent) -> void:
 			return
 
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_yaw -= event.relative.x * MOUSE_SENS
-		_pitch = clampf(_pitch - event.relative.y * MOUSE_SENS, deg_to_rad(-78.0), deg_to_rad(78.0))
+		var sens := MOUSE_SENS * GameManager.mouse_sensitivity
+		_yaw -= event.relative.x * sens
+		_pitch = clampf(_pitch - event.relative.y * sens, deg_to_rad(-78.0), deg_to_rad(78.0))
 		rotation.y = _yaw
 		_head.rotation.x = _pitch
 		return

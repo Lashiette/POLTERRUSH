@@ -1,0 +1,28 @@
+# Godot 4+ specific ignores
+.godot/
+polterrush/.godot/
+
+# Godot-specific ignores
+*.translation
+*.import.tmp
+
+# Imported textures and samples (re-generated automatically)
+.import/
+
+# Exported builds
+builds/
+export/
+*.exe
+*.pck
+*.zip
+
+# Mono / C# (if ever added)
+.mono/
+data_*/
+mono_crash.*.json
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

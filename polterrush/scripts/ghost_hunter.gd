@@ -47,8 +47,15 @@ func _ready() -> void:
 
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.82 if is_boss else 0.48
-	cap.height = 2.65 if is_boss else 2.0
+	if is_boss:
+		cap.radius = 1.05
+		cap.height = 3.55
+	elif hunter_type == "sniper":
+		cap.radius = 0.78
+		cap.height = 2.65
+	else:
+		cap.radius = 0.65
+		cap.height = 2.25
 	col.shape = cap
 	col.position = Vector3(0, cap.height * 0.5, 0)
 	add_child(col)
@@ -260,7 +267,7 @@ func _process_sniper(player: PlayerController, flat_to: Vector3, _dist: float, d
 	if has_los:
 		_play_semantic_anim("shoot")
 		_aim_timer += delta
-		var start := global_position + Vector3(0, 1.35, 0)
+		var start := global_position + Vector3(0, 1.85, 0)
 		var end := player.global_position + Vector3(0, 0.85, 0)
 		_update_laser_transform(start, end)
 		_laser_mesh.visible = true
@@ -313,7 +320,7 @@ func _update_laser_transform(start: Vector3, end: Vector3) -> void:
 
 func _has_line_of_sight(player: PlayerController) -> bool:
 	var space := get_world_3d().direct_space_state
-	var from := global_position + Vector3(0, 1.35, 0)
+	var from := global_position + Vector3(0, 1.75, 0)
 	var to := player.global_position + Vector3(0, 0.9, 0)
 	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
 	query.exclude = [get_rid()]
@@ -413,10 +420,10 @@ func _spawn_flying_corpse(knock_vel: Vector3) -> RigidBody3D:
 
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.55 if is_boss else 0.42
-	cap.height = 2.0 if is_boss else 1.65
+	cap.radius = 0.95 if is_boss else 0.68
+	cap.height = 3.2 if is_boss else 2.35
 	col.shape = cap
-	col.position = Vector3(0, 1.0, 0)
+	col.position = Vector3(0, cap.height * 0.5, 0)
 	corpse.add_child(col)
 
 	var vis := PropFactory.build_hunter_visual(hunter_type)

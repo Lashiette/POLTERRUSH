@@ -195,7 +195,7 @@ func _build_briefing_panel() -> void:
 	cols.add_child(c1)
 	c1.add_child(_make_lbl("CORE CONTROLS", 17, Color(1.0, 0.84, 0.14)))
 	var ctrl_txt := _make_lbl(
-		"WASD          Move & drift\nSPACE         Jump  |  HOLD IN AIR = Ghost Flight\nRMB (HOLD)    Slow-Mo Lock -> Zip to Prop OR HIJACK ROBOT\nE / SHIFT     Magnet Snap 2nd prop (Forbidden Combos)\nLMB           Prop Ability / Combo / Hijacked Plasma Gun\nF             Throw current prop (or Robot Self-Destruct)\nV             Toggle 1st / 3rd Person Camera\nR / ESC       Instant Restart / Pause Menu",
+		"WASD          Move & drift\nSPACE         Jump  |  HOLD IN AIR = Ghost Flight\nRMB (HOLD)    Slow-Mo Lock -> Zip into Everyday Props\nQ (ABILITY)   NEURAL HIJACK -> Control Robot + Plasma Gun (6s)\nE / SHIFT     Magnet Snap 2nd prop (Forbidden Combos)\nLMB           Prop Ability / Combo / Rapid-Fire Plasma Rifle\nF / Q         Throw current prop (or Detonate Hijacked Robot)\nV / R / ESC   Camera Toggle / Instant Restart / Pause",
 		14,
 		Color(0.90, 0.94, 0.98)
 	)
@@ -208,7 +208,7 @@ func _build_briefing_panel() -> void:
 	cols.add_child(c2)
 	c2.add_child(_make_lbl("KEY FORBIDDEN COMBOS [E]", 17, Color(1.0, 0.44, 0.12)))
 	var combo_txt := _make_lbl(
-		"Chair + Extinguisher      -> TURBO ROCKET DRIFT\nMicrowave + Metal Bin     -> PLASMA BOMB (DING!)\nToaster + Fridge/Water    -> 10,000V ELECTROSHOCK\nSpeaker + Microwave       -> SONIC PLASMA WAVE\n4K TV + Fridge/Water      -> SHORT-CIRCUIT BLAST\nDeep Fryer + Water        -> GREASE FIREBALL\nGas Canister + Toaster    -> ROCKET TORPEDO\nBlender / Washer + Metal  -> METAL BEYBLADE\n\nNEW: Aim RMB at a Security Robot to HIJACK its gun for 5s!",
+		"Chair + Extinguisher      -> TURBO ROCKET DRIFT\nMicrowave + Metal Bin     -> PLASMA BOMB (DING!)\nToaster + Fridge/Water    -> 10,000V ELECTROSHOCK\nSpeaker + Microwave       -> SONIC PLASMA WAVE\n4K TV + Fridge/Water      -> SHORT-CIRCUIT BLAST\nDeep Fryer + Water        -> GREASE FIREBALL\nGas Canister + Toaster    -> ROCKET TORPEDO\nBlender / Washer + Metal  -> METAL BEYBLADE\n\nSUPERPOWER [Q]: Press Q while looking at a Robot to HIJACK it for 6s!",
 		14,
 		Color(0.92, 0.95, 0.98)
 	)
@@ -304,7 +304,7 @@ func _build_help_panel() -> void:
 	vb.add_child(h)
 
 	var info := _make_lbl(
-		"ROBOT HIJACKING: Hold [RMB] and lock onto any Security Robot -> Release to hijack its plasma rifle for 5 seconds! Press [F] or wait for overload to detonate the robot.\n\n" +
+		"SUPERPOWER [Q] NEURAL HIJACK: Aim near any Security Robot and press [Q] to take control of its body and rapid-fire plasma rifle for 6 seconds! Hold [LMB] to shoot, press [Q] or [F] to self-destruct. Each kill reduces cooldown by -3s.\n\n" +
 		"ALL 10 FORBIDDEN COMBOS (Snap 2nd prop with [E]):\n" +
 		"01. Chair + Extinguisher      = TURBO ROCKET DRIFT\n" +
 		"02. Microwave + Metal Bin     = PLASMA MICROWAVE (9m blast)\n" +

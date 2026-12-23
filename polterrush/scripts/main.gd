@@ -186,7 +186,7 @@ func _enter_main_menu() -> void:
 
 	_menu_cam.current = true
 	AudioFX.set_elevator_mode(false)
-	AudioFX.set_slowmo_intensity(0.65)
+	AudioFX.set_slowmo_intensity(0.28)
 	AudioFX.set_hype_level(0.0)
 	_menu.show_screen(MenuController.Screen.MAIN)
 
@@ -230,6 +230,8 @@ func _start_sector(sector_num: int, keep_progress: bool) -> void:
 	_hud.main_menu_requested.connect(_enter_main_menu)
 
 	GameManager.start_sector(sector_num, enemy_count, true, keep_progress)
+	AudioFX.set_elevator_mode(false)
+	AudioFX.set_slowmo_intensity(0.0)
 
 
 func _on_elevator_entered() -> void:

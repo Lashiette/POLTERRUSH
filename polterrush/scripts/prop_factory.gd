@@ -333,36 +333,46 @@ static func build_hijack_gun_viewmodel() -> Node3D:
 
 
 static func build_hunter_visual(hunter_type: String) -> Node3D:
-	# REAL ADULT-PROPORTIONED CC0 CYBERPUNK SECURITY ROBOTS & MECHS (Quaternius)!
+	# REAL ADULT/MECH-PROPORTIONED CC0 CYBERPUNK SECURITY ROBOTS & MECHS (Quaternius)!
+	# Verified true skinned world heights:
+	#   Enemy_2Legs_Gun.glb = 0.91m -> x2.45 = 2.23m tall adult security droid
+	#   Enemy_Large_Gun.glb = 1.24m -> x2.15 = 2.66m tall heavy enforcer mech
+	#   George.glb          = 6.46m -> x0.56 = 3.62m tall UV Shield Boss Mech
+	#   Stan.glb            = 6.40m -> x0.58 = 3.71m tall Pyro Boss Mech
 	var root := Node3D.new()
 	root.name = "RobotVisual_" + hunter_type
 
 	var glb_path := "res://assets/models/robots/Enemy_2Legs_Gun.glb"
-	var model_scale := 0.78
-	var y_offset := 0.84 # Enemy_2Legs_Gun pivot sits slightly below center
+	var model_scale := 2.45
+	var y_offset := 0.0
 	var rot_y := 180.0
+	var visor_y := 1.78
 
 	match hunter_type:
 		"sweeper":
 			glb_path = "res://assets/models/robots/Enemy_2Legs_Gun.glb"
-			model_scale = 0.78
-			y_offset = 0.84
+			model_scale = 2.45
+			y_offset = 0.0
 			rot_y = 180.0
+			visor_y = 1.72
 		"sniper":
 			glb_path = "res://assets/models/robots/Enemy_Large_Gun.glb"
-			model_scale = 0.22
-			y_offset = 0.02
+			model_scale = 2.15
+			y_offset = 0.0
 			rot_y = 180.0
+			visor_y = 2.15
 		"boss_shield":
 			glb_path = "res://assets/models/robots/George.glb"
-			model_scale = 0.42
-			y_offset = 0.02
+			model_scale = 0.56
+			y_offset = 0.0
 			rot_y = 180.0
+			visor_y = 3.05
 		"boss_pyro":
 			glb_path = "res://assets/models/robots/Stan.glb"
-			model_scale = 0.44
-			y_offset = 0.02
+			model_scale = 0.58
+			y_offset = 0.0
 			rot_y = 180.0
+			visor_y = 3.10
 
 	var ps := _load_packed(glb_path)
 	if ps != null:
@@ -373,12 +383,21 @@ static func build_hunter_visual(hunter_type: String) -> Node3D:
 		rig.rotation_degrees = Vector3(0.0, rot_y, 0.0)
 		root.add_child(rig)
 
+		# Subtle crimson threat light + tactical optical beacon so robots pop unmistakably in Neon-Noir lighting!
+		var beacon_col := Color(1.0, 0.36, 0.08) if hunter_type.begins_with("boss") else Color(1.0, 0.14, 0.18)
+		var threat_light := OmniLight3D.new()
+		threat_light.light_color = beacon_col
+		threat_light.light_energy = 2.6 if hunter_type.begins_with("boss") else 1.4
+		threat_light.omni_range = 6.5 if hunter_type.begins_with("boss") else 4.2
+		threat_light.position = Vector3(0.0, visor_y, -0.55)
+		root.add_child(threat_light)
+
 		# Boss-specific glowing hardware (UV Energy Shield / Explosive Pyro Reactor)
 		if hunter_type == "boss_shield":
 			var shield := MeshInstance3D.new()
 			shield.name = "UVShieldMesh"
 			var sm := BoxMesh.new()
-			sm.size = Vector3(2.8, 2.7, 0.14)
+			sm.size = Vector3(3.2, 3.1, 0.16)
 			shield.mesh = sm
 			var sh_mat := StandardMaterial3D.new()
 			sh_mat.albedo_color = Color(1.0, 0.36, 0.05, 0.38)
@@ -388,10 +407,10 @@ static func build_hunter_visual(hunter_type: String) -> Node3D:
 			sh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			sh_mat.roughness = 0.06
 			shield.material_override = sh_mat
-			shield.position = Vector3(0.0, 1.45, -1.45)
+			shield.position = Vector3(0.0, 1.75, -1.65)
 			root.add_child(shield)
 		elif hunter_type == "boss_pyro":
 			var tank_mat := make_toon_material(Color(1.0, 0.22, 0.04), 0.3, 0.25, Color(1.0, 0.28, 0.05), 2.8, 0.022)
-			_add_cyl(root, 0.42, 1.35, Vector3(0.0, 1.75, 0.85), tank_mat)
+			_add_cyl(root, 0.48, 1.55, Vector3(0.0, 2.05, 0.95), tank_mat)
 
 	return root

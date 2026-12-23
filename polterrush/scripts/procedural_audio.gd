@@ -47,12 +47,14 @@ func _process(delta: float) -> void:
 
 	var music_offset := linear_to_db(maxf(_music_volume_linear, 0.001))
 	if _music_action_player != null:
-		var action_target := -60.0 if _elevator_mode else (-6.5 + music_offset)
-		_music_action_player.volume_db = lerpf(_music_action_player.volume_db, action_target, clampf(unscaled_delta * 5.0, 0.0, 1.0))
+		if _music_action_player.stream != null and not _music_action_player.playing:
+			_music_action_player.play()
+		var action_target := -60.0 if _elevator_mode else (-2.5 + music_offset)
+		_music_action_player.volume_db = lerpf(_music_action_player.volume_db, action_target, clampf(unscaled_delta * 6.0, 0.0, 1.0))
 		_music_action_player.pitch_scale = lerpf(_music_action_player.pitch_scale, _target_pitch, clampf(unscaled_delta * 10.0, 0.0, 1.0))
 	if _elevator_player != null:
-		var elev_target := (-10.0 + music_offset) if _elevator_mode else -60.0
-		_elevator_player.volume_db = lerpf(_elevator_player.volume_db, elev_target, clampf(unscaled_delta * 5.0, 0.0, 1.0))
+		var elev_target := (-7.0 + music_offset) if _elevator_mode else -60.0
+		_elevator_player.volume_db = lerpf(_elevator_player.volume_db, elev_target, clampf(unscaled_delta * 6.0, 0.0, 1.0))
 
 
 func _setup_audio_bus() -> void:
@@ -61,10 +63,17 @@ func _setup_audio_bus() -> void:
 		AudioServer.add_bus()
 		_music_bus_idx = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(_music_bus_idx, "Music")
-	_lowpass_effect = AudioEffectLowPassFilter.new()
-	_lowpass_effect.cutoff_hz = 20000.0
-	_lowpass_effect.resonance = 0.72
-	AudioServer.add_bus_effect(_music_bus_idx, _lowpass_effect)
+	# CRITICAL in Godot 4.7: newly added buses default to send="" (silent) unless routed to Master!
+	AudioServer.set_bus_send(_music_bus_idx, &"Master")
+	AudioServer.set_bus_volume_db(_music_bus_idx, 0.0)
+	AudioServer.set_bus_mute(_music_bus_idx, false)
+	if AudioServer.get_bus_effect_count(_music_bus_idx) == 0:
+		_lowpass_effect = AudioEffectLowPassFilter.new()
+		_lowpass_effect.cutoff_hz = 20000.0
+		_lowpass_effect.resonance = 0.72
+		AudioServer.add_bus_effect(_music_bus_idx, _lowpass_effect)
+	else:
+		_lowpass_effect = AudioServer.get_bus_effect(_music_bus_idx, 0) as AudioEffectLowPassFilter
 
 
 func _setup_players() -> void:
@@ -77,7 +86,7 @@ func _setup_players() -> void:
 		_music_action_player.stream = mp3
 	else:
 		_music_action_player.stream = _build_elevator_loop()
-	_music_action_player.volume_db = -8.0
+	_music_action_player.volume_db = -3.0
 	add_child(_music_action_player)
 
 	_elevator_player = AudioStreamPlayer.new()
@@ -97,8 +106,8 @@ func _setup_players() -> void:
 
 func set_slowmo_intensity(amount: float) -> void:
 	var a := clampf(amount, 0.0, 1.0)
-	_target_cutoff = lerpf(20000.0, 460.0, a)
-	_target_pitch = lerpf(1.0, 0.84, a)
+	_target_cutoff = lerpf(20000.0, 520.0, a * a)
+	_target_pitch = lerpf(1.0, 0.85, a)
 
 
 func set_hype_level(level: float) -> void:

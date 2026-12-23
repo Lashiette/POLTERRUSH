@@ -37,6 +37,8 @@ var _target_hint: Label
 var _slowmo_bar: ProgressBar
 var _flight_bar: ProgressBar
 var _hijack_bar: ProgressBar
+var _power_label: Label
+var _power_bar: ProgressBar
 
 var _vessel_label: Label
 var _action_label: Label
@@ -137,10 +139,26 @@ func _process(delta: float) -> void:
 		_flight_bar.value = float(st["flight_ratio"]) * 100.0
 
 		var hijacking := bool(st["is_hijacking"])
+		var h_ready := bool(st.get("hijack_ready", false))
+		var h_cd := float(st.get("hijack_cooldown", 0.0))
 		_hijack_bar.visible = hijacking
 		if hijacking:
 			_hijack_bar.value = float(st["hijack_ratio"]) * 100.0
 			_vessel_label.text = "HIJACKED ROBOT  //  %.1fs" % float(st["hijack_timer"])
+			_power_label.text = "[Q / F] DETONATE ROBOT  (%.1fs)" % float(st["hijack_timer"])
+			_power_label.modulate = Color(1.0, 0.22, 0.18)
+			_power_bar.value = float(st["hijack_ratio"]) * 100.0
+			_power_bar.modulate = Color(1.0, 0.22, 0.18)
+		elif h_ready:
+			_power_label.text = "[Q] NEURAL HIJACK  //  READY"
+			_power_label.modulate = Color(1.0, 0.30, 0.26)
+			_power_bar.value = 100.0
+			_power_bar.modulate = Color(1.0, 0.24, 0.20)
+		else:
+			_power_label.text = "[Q] NEURAL HIJACK  //  %.1fs" % h_cd
+			_power_label.modulate = Color(0.68, 0.74, 0.82)
+			_power_bar.value = float(st.get("hijack_charge_ratio", 0.0)) * 100.0
+			_power_bar.modulate = Color(1.0, 0.62, 0.14)
 
 		if _cinema_active:
 			_target_hint.text = ""
@@ -149,8 +167,8 @@ func _process(delta: float) -> void:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not GameManager.is_floor_complete and not get_tree().paused:
 			_target_hint.text = "CLICK WINDOW TO LOCK CURSOR"
 			_target_hint.modulate = Color(1.0, 0.88, 0.16)
-		elif bool(st["targeted_robot"]):
-			_target_hint.text = "[RMB] HIJACK SECURITY ROBOT (5s)"
+		elif bool(st["targeted_robot"]) and h_ready and not hijacking:
+			_target_hint.text = "[Q] NEURAL HIJACK  //  TAKE CONTROL (6s)"
 			_target_hint.modulate = Color(1.0, 0.24, 0.20)
 		else:
 			var tgt := String(st["targeted_prop"])
@@ -331,6 +349,26 @@ func _build_hud() -> void:
 	_combo_banner.visible = false
 	add_child(_combo_banner)
 
+	# BOTTOM-LEFT SUPERPOWER WIDGET ([Q] NEURAL HIJACK)
+	var bl := VBoxContainer.new()
+	bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	bl.offset_left = 24
+	bl.offset_top = -64
+	bl.offset_right = 310
+	bl.offset_bottom = -18
+	bl.add_theme_constant_override("separation", 4)
+	add_child(bl)
+
+	_power_label = _make_label("[Q] NEURAL HIJACK  //  READY", 14, Color(1.0, 0.30, 0.26), Color(0.03, 0.04, 0.06))
+	_power_bar = ProgressBar.new()
+	_power_bar.custom_minimum_size = Vector2(220, 8)
+	_power_bar.max_value = 100.0
+	_power_bar.value = 100.0
+	_power_bar.modulate = Color(1.0, 0.24, 0.20)
+	_power_bar.show_percentage = false
+	bl.add_child(_power_label)
+	bl.add_child(_power_bar)
+
 	# BOTTOM SLEEK VESSEL STATUS (minimal, zero control spam!)
 	var bot := VBoxContainer.new()
 	bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -493,7 +531,7 @@ func _on_player_state_changed(st: Dictionary) -> void:
 	if bool(st["is_hijacking"]):
 		_vessel_label.text = "HIJACKED ROBOT  //  %.1fs" % float(st["hijack_timer"])
 		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.24, 0.20))
-		_action_label.text = "LMB: RAPID PLASMA FIRE   |   F / RMB: SELF-DESTRUCT EJECT"
+		_action_label.text = "[LMB] HOLD: RAPID PLASMA FIRE   |   [Q / F] SELF-DESTRUCT EJECT"
 	elif bool(st["is_overload"]):
 		_vessel_label.text = "POLTER-OVERLOAD"
 		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.10))
@@ -501,7 +539,7 @@ func _on_player_state_changed(st: Dictionary) -> void:
 	elif p.is_empty():
 		_vessel_label.text = "SPECTRAL FORM  [1-HIT]"
 		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.30, 0.24))
-		_action_label.text = "RMB: POSSESS PROP OR HIJACK ROBOT   |   HOLD SPACE: FLIGHT"
+		_action_label.text = "[RMB] POSSESS PROP   |   [Q] HIJACK ROBOT   |   HOLD [SPACE] FLIGHT"
 	else:
 		var pdata := ComboSystem.get_prop(p)
 		if not cname.is_empty():

@@ -17,11 +17,14 @@ var fused_prop_type: String = ""
 var active_combo: Dictionary = {}
 var prop_durability: int = 0
 
-# === ENEMY ROBOT HIJACKING (User Idea: 5 seconds of plasma gunplay + explosive self-destruct!) ===
+# === SUPERPOWER [Q]: NEURAL ROBOT HIJACK (6s plasma gunplay + explosive self-destruct!) ===
 var is_hijacking_robot: bool = false
 var hijack_timer: float = 0.0
-const HIJACK_DURATION: float = 5.2
+const HIJACK_DURATION: float = 6.0
+var hijack_cooldown: float = 0.0
+const HIJACK_COOLDOWN: float = 10.0
 var _hijack_fire_cd: float = 0.0
+var _last_enemies_seen: int = -1
 
 var is_slowmo_holding: bool = false
 var slowmo_energy: float = 1.6
@@ -266,6 +269,9 @@ func _input(event: InputEvent) -> void:
 		if not is_hijacking_robot:
 			_try_magnet_snap()
 
+	if event.is_action_pressed("hijack_robot"):
+		_try_trigger_hijack_superpower()
+
 	if event.is_action_pressed("throw_prop"):
 		if is_hijacking_robot:
 			_end_robot_hijack(true)
@@ -300,6 +306,17 @@ func _physics_process(delta: float) -> void:
 		action_cooldown -= unscaled_delta
 	if _hijack_fire_cd > 0.0:
 		_hijack_fire_cd -= unscaled_delta
+	if not is_hijacking_robot and hijack_cooldown > 0.0:
+		hijack_cooldown = maxf(0.0, hijack_cooldown - unscaled_delta)
+	if _last_enemies_seen < 0:
+		_last_enemies_seen = GameManager.enemies_remaining
+	elif GameManager.enemies_remaining < _last_enemies_seen:
+		var kills_delta := _last_enemies_seen - GameManager.enemies_remaining
+		_last_enemies_seen = GameManager.enemies_remaining
+		if not is_hijacking_robot:
+			hijack_cooldown = maxf(0.0, hijack_cooldown - float(kills_delta) * 3.0)
+	elif GameManager.enemies_remaining > _last_enemies_seen:
+		_last_enemies_seen = GameManager.enemies_remaining
 	if dash_timer > 0.0:
 		dash_timer -= delta
 	if beyblade_timer > 0.0:
@@ -617,30 +634,25 @@ func _scan_targets() -> void:
 			best_snap_dist = dist
 			best_snap = prop
 
-	# Scan Hijackable Security Robots during RMB Slow-Mo (or close aim)!
+	# Scan Hijackable Security Robots INDEPENDENTLY for [Q] Neural Hijack Superpower!
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var bot := node as GhostHunter
 		if bot == null or not is_instance_valid(bot) or not bot.can_be_hijacked():
 			continue
-		var target_pos := bot.global_position + Vector3(0, 1.2, 0)
+		var target_pos := bot.global_position + Vector3(0, 1.45, 0)
 		var to_bot := target_pos - cam_pos
 		var dist := to_bot.length()
-		if dist > 22.0 or dist < 1.2:
+		if dist > 32.0 or dist < 1.0:
 			continue
 		var dot := cam_fwd.dot(to_bot / dist)
-		if dot > (0.82 if is_slowmo_holding else 0.92) and _has_los_to(target_pos):
-			var score := dot * 2.5 - (dist / 22.0) * 0.35
+		if dot > 0.65 and _has_los_to(target_pos):
+			var score := dot * 2.5 - (dist / 32.0) * 0.45
 			if score > best_robot_score:
 				best_robot_score = score
 				best_robot = bot
 
-	# Prioritize Robot Hijack if aimed directly at a robot while holding RMB!
-	if best_robot != null and best_robot_score > best_prop_score:
-		_targeted_robot = best_robot
-		_targeted_prop = null
-	else:
-		_targeted_robot = null
-		_targeted_prop = best_prop
+	_targeted_robot = best_robot
+	_targeted_prop = best_prop
 	_snap_prop = best_snap
 
 	if _targeted_prop != null:
@@ -652,16 +664,15 @@ func _scan_targets() -> void:
 
 
 func _update_tether_beam() -> void:
-	var target_node: Node3D = _targeted_robot if (_targeted_robot != null and is_instance_valid(_targeted_robot)) else _targeted_prop
-	if (is_slowmo_holding or rescue_slowmo_timer > 0.0) and target_node != null and is_instance_valid(target_node):
+	if (is_slowmo_holding or rescue_slowmo_timer > 0.0) and _targeted_prop != null and is_instance_valid(_targeted_prop):
 		var start := global_position + Vector3(0, 0.88, 0)
-		var end := target_node.global_position + Vector3(0, 1.1 if target_node is GhostHunter else 0.15, 0)
+		var end := _targeted_prop.global_position + Vector3(0, 0.15, 0)
 		var dist := start.distance_to(end)
 		if dist > 0.25:
 			_tether_mesh.visible = true
 			var tmat := _tether_mesh.material_override as StandardMaterial3D
 			if tmat != null:
-				var c := Color(1.0, 0.20, 0.18) if target_node is GhostHunter else Color(0.12, 0.96, 1.0)
+				var c := Color(0.12, 0.96, 1.0)
 				tmat.albedo_color = Color(c.r, c.g, c.b, 0.85)
 				tmat.emission = c
 			_tether_mesh.global_position = (start + end) * 0.5
@@ -706,10 +717,46 @@ func _try_magnet_snap() -> void:
 	_emit_state()
 
 
-func _execute_zip_possess() -> void:
-	if _targeted_robot != null and is_instance_valid(_targeted_robot) and _targeted_robot.can_be_hijacked():
-		_begin_zip_into_robot(_targeted_robot)
+func _try_trigger_hijack_superpower() -> void:
+	if _zip_active:
 		return
+	if is_hijacking_robot:
+		_end_robot_hijack(true)
+		return
+	if hijack_cooldown > 0.0:
+		AudioFX.play_sfx("shield", 0.08, -2.0)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "HIJACK CHARGING: %.1fs" % hijack_cooldown, Color(1.0, 0.56, 0.14), 72)
+		return
+
+	var target_bot: GhostHunter = _targeted_robot if (_targeted_robot != null and is_instance_valid(_targeted_robot) and _targeted_robot.can_be_hijacked()) else null
+	if target_bot == null:
+		# Generous auto-assist: grab the closest visible hijackable robot in front of camera (up to 30m)!
+		var cam := _get_current_view_camera()
+		var cam_pos := cam.global_position
+		var cam_fwd := -cam.global_transform.basis.z
+		var best_dist := 30.0
+		for node in get_tree().get_nodes_in_group("enemies"):
+			var b := node as GhostHunter
+			if b == null or not is_instance_valid(b) or not b.can_be_hijacked():
+				continue
+			var tp := b.global_position + Vector3(0, 1.45, 0)
+			var to_b := tp - cam_pos
+			var d := to_b.length()
+			if d < best_dist and cam_fwd.dot(to_b / maxf(d, 0.01)) > 0.30 and _has_los_to(tp):
+				best_dist = d
+				target_bot = b
+
+	if target_bot == null:
+		AudioFX.play_sfx("shield", 0.12, -3.0)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "NO ROBOT TARGET IN SIGHT", Color(1.0, 0.36, 0.22), 72)
+		return
+
+	is_slowmo_holding = false
+	hijack_cooldown = HIJACK_COOLDOWN
+	_begin_zip_into_robot(target_bot)
+
+
+func _execute_zip_possess() -> void:
 	if _targeted_prop != null and is_instance_valid(_targeted_prop):
 		_begin_zip_into_prop(_targeted_prop, true)
 
@@ -1136,9 +1183,14 @@ func get_screen_markers() -> Dictionary:
 		})
 
 	if _targeted_robot != null and is_instance_valid(_targeted_robot):
-		var rwp := _targeted_robot.global_position + Vector3(0, 1.4, 0)
+		var rwp := _targeted_robot.global_position + Vector3(0, 1.8, 0)
 		if not cam.is_position_behind(rwp):
-			hijack_marker = {"pos": cam.unproject_position(rwp), "label": "HIJACK [RMB]"}
+			var ready := (hijack_cooldown <= 0.0) and (not is_hijacking_robot)
+			hijack_marker = {
+				"pos": cam.unproject_position(rwp),
+				"ready": ready,
+				"label": "[Q] HIJACK" if ready else ("HIJACK %.1fs" % hijack_cooldown),
+			}
 
 	# Only show boss marker (removes cluttered red triangles for every regular robot!)
 	for node in get_tree().get_nodes_in_group("enemies"):
@@ -1189,6 +1241,9 @@ func get_hud_state() -> Dictionary:
 		"is_hijacking": is_hijacking_robot,
 		"hijack_timer": hijack_timer,
 		"hijack_ratio": hijack_timer / HIJACK_DURATION,
+		"hijack_cooldown": hijack_cooldown,
+		"hijack_ready": (hijack_cooldown <= 0.0) and (not is_hijacking_robot),
+		"hijack_charge_ratio": 1.0 - (hijack_cooldown / HIJACK_COOLDOWN),
 		"camera_mode": "3RD PERSON" if (is_third_person or is_overload) else "1ST PERSON",
 		"is_overload": is_overload,
 		"slowmo_ratio": slowmo_energy / maxf(max_slowmo_energy, 0.1),

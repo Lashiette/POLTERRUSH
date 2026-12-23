@@ -47,13 +47,15 @@ func _draw() -> void:
 			var tag := ("COMBO [E]: " + lbl) if is_combo else lbl
 			draw_string(font, pos + Vector2(-42, -r - 8), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
 
-	# 2) Crimson Robot Hijack Lock-On Reticle!
+	# 2) Crimson [Q] Superpower Robot Hijack Lock-On Reticle!
 	if not hijack_marker.is_empty():
 		var hpos: Vector2 = hijack_marker["pos"]
-		var hr := 26.0 * pulse
-		var red := Color(1.0, 0.20, 0.18, 0.98)
-		_draw_brackets(hpos, hr, red, 3.2)
-		draw_string(font, hpos + Vector2(-46, -hr - 10), "HIJACK [RMB]", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, red)
+		var hready: bool = bool(hijack_marker.get("ready", true))
+		var hlbl: String = String(hijack_marker.get("label", "[Q] HIJACK"))
+		var hr := (28.0 * pulse) if hready else 20.0
+		var col := Color(1.0, 0.20, 0.18, 0.98) if hready else Color(1.0, 0.56, 0.16, 0.80)
+		_draw_brackets(hpos, hr, col, 3.2 if hready else 2.0)
+		draw_string(font, hpos + Vector2(-46, -hr - 10), hlbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
 
 	# 3) Single Clean Objective Waypoint (Priority: Elevator > Unlocked Vault > Mini-Boss!)
 	if not elevator_marker.is_empty():

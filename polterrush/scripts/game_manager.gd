@@ -10,13 +10,54 @@ signal elevator_entered
 signal floor_cleared(summary: Dictionary)
 signal player_died(reason: String)
 
-var current_sector: int = 1 # 1 = Night Office, 2 = Neon Kitchen
+# === 12 ROGUELIKE ELEVATOR PERKS (3 rolled randomly per Elevator Ride!) ===
+const PERK_POOL: Array[Dictionary] = [
+	{"id": "phase_ghost", "code": "MOD-01", "title": "PHASE OVERCLOCK", "desc": "+60% Slow-Mo duration\n+50% Ghost Flight reserve\nHigher vertical air thrust", "col": Color(0.14, 0.94, 1.0)},
+	{"id": "chain_blast", "code": "MOD-02", "title": "THERMAL CHAIN", "desc": "+45% Blast radius on all combos\n2x Armor damage vs Mini-Boss Mechs", "col": Color(1.0, 0.44, 0.10)},
+	{"id": "hyper_overload", "code": "MOD-03", "title": "HYPER OVERLOAD", "desc": "Polter-Overload charges in 2 kills\ninstead of 4", "col": Color(1.0, 0.84, 0.14)},
+	{"id": "glass_vampire", "code": "MOD-04", "title": "SHATTER SURGE", "desc": "Breaking ANY glass refills Slow-Mo,\nFlight & shaves -2s off [Q] Superpower", "col": Color(0.32, 0.94, 1.0)},
+	{"id": "volatile_props", "code": "MOD-05", "title": "VOLATILE TOUCH", "desc": "Every thrown prop [F] explodes\non impact in a 6.5m blast!", "col": Color(1.0, 0.30, 0.12)},
+	{"id": "slam_quake", "code": "MOD-06", "title": "SEISMIC SLAM", "desc": "[C / CTRL] Air Slam has 2x radius\nand detonates robots in shockwaves", "col": Color(1.0, 0.68, 0.10)},
+	{"id": "magnet_overdrive", "code": "MOD-07", "title": "GRAVITY MAGNET", "desc": "+80% [E] Fuse reach & fusing grants\ninstant speed surge + brief shield", "col": Color(0.68, 0.34, 1.0)},
+	{"id": "armor_plating", "code": "MOD-08", "title": "TITANIUM SHELL", "desc": "+2 Extra Armor HP on EVERY\npossessed everyday prop!", "col": Color(0.74, 0.86, 0.98)},
+	{"id": "combo_frenzy", "code": "MOD-09", "title": "FORBIDDEN FRENZY", "desc": "Forbidden Combos pay +50% Insurance $\nand shave -8s off [Q] Superpower", "col": Color(1.0, 0.86, 0.18)},
+	{"id": "sonic_zip", "code": "MOD-10", "title": "SONIC ZIP-DASH", "desc": "Zipping into a prop [RMB] releases\na shockwave knocking robots away", "col": Color(0.18, 1.0, 0.68)},
+	{"id": "overclocked_q", "code": "MOD-11", "title": "NEURAL OVERDRIVE", "desc": "[Q] Superpower recharges 35% faster\nand lasts +35% longer / stronger", "col": Color(1.0, 0.22, 0.28)},
+	{"id": "domino_king", "code": "MOD-12", "title": "DOMINO DETONATOR", "desc": "Exploding robots trigger massive\n9m chain-reaction explosions!", "col": Color(1.0, 0.38, 0.06)},
+]
+
+# === 6 RANDOM FLOOR CHAOS MUTATORS ===
+const MUTATORS: Array[Dictionary] = [
+	{"id": "standard", "name": "STANDARD BREACH", "desc": "Baseline B.O.O. security protocol", "col": Color(0.14, 0.94, 1.0), "dmg_mult": 1.0},
+	{"id": "low_gravity", "name": "LOW GRAVITY", "desc": "0.62x Gravity - Huge jumps & Air Slams!", "col": Color(0.45, 0.88, 1.0), "dmg_mult": 1.15},
+	{"id": "blackout", "name": "BLACKOUT PROTOCOL", "desc": "Power cut - Neon-only visibility (+25% $)", "col": Color(0.75, 0.36, 1.0), "dmg_mult": 1.25},
+	{"id": "turbo_overdrive", "name": "TURBO OVERDRIVE", "desc": "+22% Movement Speed & +35% Damage Bill!", "col": Color(1.0, 0.56, 0.12), "dmg_mult": 1.35},
+	{"id": "volatile_warehouse", "name": "VOLATILE STOCK", "desc": "Extra Gas Bombs & Microwaves spawned!", "col": Color(1.0, 0.30, 0.14), "dmg_mult": 1.20},
+	{"id": "vip_golden", "name": "VIP GOLDEN UNIT", "desc": "Golden B.O.O. VIP Robot (+$15,000 Bounty!)", "col": Color(1.0, 0.86, 0.14), "dmg_mult": 1.10},
+]
+
+# === B.O.O. BLACK MARKET: 3 [Q] SUPERPOWERS & 4 AURA SKINS ===
+const SUPERPOWERS: Array[Dictionary] = [
+	{"id": "hijack", "name": "NEURAL HIJACK", "cost": 0, "cd": 24.0, "col": Color(1.0, 0.24, 0.20), "desc": "1st-Person Robot Control (4.2s / 8 Plasma Cells) + Self-Destruct"},
+	{"id": "tornado", "name": "TELEKINESIS TORNADO", "cost": 35000, "cd": 18.0, "col": Color(0.14, 0.96, 1.0), "desc": "14m Gravity Vortex rips robots & props skyward and slams them into glass!"},
+	{"id": "emp_blackout", "name": "EMP BLACKOUT", "cost": 60000, "cd": 20.0, "col": Color(0.74, 0.34, 1.0), "desc": "22m Skyscraper EMP stuns all bots (5s), breaks glass & fries nearby drones!"},
+]
+
+const AURA_SKINS: Array[Dictionary] = [
+	{"id": "cyan", "name": "CYBER CYAN", "cost": 0, "col": Color(0.14, 0.96, 1.0)},
+	{"id": "gold", "name": "SOLAR GOLD", "cost": 25000, "col": Color(1.0, 0.86, 0.16)},
+	{"id": "crimson", "name": "CRIMSON PHANTOM", "cost": 45000, "col": Color(1.0, 0.20, 0.28)},
+	{"id": "violet", "name": "VOID VIOLET", "cost": 75000, "col": Color(0.74, 0.28, 1.0)},
+]
+
+var current_sector: int = 1
 var floor_time: float = 0.0
 var total_run_time: float = 0.0
 var is_running: bool = false
 var is_floor_complete: bool = false
 
-var insurance_damage: int = 0 # Cumulative across sectors in a tower run!
+var active_mutator: Dictionary = MUTATORS[0]
+var insurance_damage: int = 0
 var combo_count: int = 0
 var combo_timer: float = 0.0
 var max_combo: int = 0
@@ -40,10 +81,10 @@ var last_claimed_part_name: String = ""
 var last_claimed_ability: String = ""
 var damage_log: Array[Dictionary] = []
 
-# Persistent Career Records & Live Settings (saved to user://polterrush_save.cfg)
+# Persistent Career Records, Settings & B.O.O. Black Market
 const SAVE_PATH: String = "user://polterrush_save.cfg"
 var mouse_sensitivity: float = 1.0
-var graphics_quality: int = 2 # 0=Low, 1=Medium, 2=High/Ultra
+var graphics_quality: int = 2
 var music_volume: float = 0.8
 var sfx_volume: float = 0.92
 
@@ -52,6 +93,12 @@ var best_damage_record: int = 0
 var best_rank_record: String = "-"
 var career_runs_completed: int = 0
 var career_total_kills: int = 0
+var career_bank: int = 0
+var unlocked_powers: Array[String] = ["hijack"]
+var equipped_power: String = "hijack"
+var unlocked_skins: Array[String] = ["cyan"]
+var equipped_skin: String = "cyan"
+var onboarding_completed: bool = false
 
 const COMBO_DECAY_TIME: float = 4.5
 
@@ -79,6 +126,30 @@ func load_progress() -> void:
 	best_rank_record = String(cfg.get_value("records", "best_rank_record", "-"))
 	career_runs_completed = int(cfg.get_value("records", "career_runs_completed", 0))
 	career_total_kills = int(cfg.get_value("records", "career_total_kills", 0))
+	career_bank = int(cfg.get_value("market", "career_bank", 0))
+	onboarding_completed = bool(cfg.get_value("records", "onboarding_completed", false))
+
+	var up = cfg.get_value("market", "unlocked_powers", ["hijack"])
+	if up is Array:
+		unlocked_powers.clear()
+		for item in up:
+			unlocked_powers.append(String(item))
+	if not unlocked_powers.has("hijack"):
+		unlocked_powers.append("hijack")
+	equipped_power = String(cfg.get_value("market", "equipped_power", "hijack"))
+	if not unlocked_powers.has(equipped_power):
+		equipped_power = "hijack"
+
+	var us = cfg.get_value("market", "unlocked_skins", ["cyan"])
+	if us is Array:
+		unlocked_skins.clear()
+		for item in us:
+			unlocked_skins.append(String(item))
+	if not unlocked_skins.has("cyan"):
+		unlocked_skins.append("cyan")
+	equipped_skin = String(cfg.get_value("market", "equipped_skin", "cyan"))
+	if not unlocked_skins.has(equipped_skin):
+		equipped_skin = "cyan"
 
 	var saved_combos = cfg.get_value("encyclopedia", "combos", {})
 	if saved_combos is Dictionary:
@@ -100,8 +171,89 @@ func save_progress() -> void:
 	cfg.set_value("records", "best_rank_record", best_rank_record)
 	cfg.set_value("records", "career_runs_completed", career_runs_completed)
 	cfg.set_value("records", "career_total_kills", career_total_kills)
+	cfg.set_value("records", "onboarding_completed", onboarding_completed)
+
+	cfg.set_value("market", "career_bank", career_bank)
+	cfg.set_value("market", "unlocked_powers", unlocked_powers)
+	cfg.set_value("market", "equipped_power", equipped_power)
+	cfg.set_value("market", "unlocked_skins", unlocked_skins)
+	cfg.set_value("market", "equipped_skin", equipped_skin)
 	cfg.set_value("encyclopedia", "combos", discovered_combos)
 	cfg.save(SAVE_PATH)
+
+
+func get_equipped_power_data() -> Dictionary:
+	for p in SUPERPOWERS:
+		if String(p["id"]) == equipped_power:
+			return p
+	return SUPERPOWERS[0]
+
+
+func get_skin_color() -> Color:
+	for s in AURA_SKINS:
+		if String(s["id"]) == equipped_skin:
+			return s["col"]
+	return Color(0.14, 0.96, 1.0)
+
+
+func buy_or_equip_power(power_id: String) -> bool:
+	for p in SUPERPOWERS:
+		if String(p["id"]) == power_id:
+			if unlocked_powers.has(power_id):
+				equipped_power = power_id
+				save_progress()
+				return true
+			var cost := int(p["cost"])
+			if career_bank >= cost:
+				career_bank -= cost
+				unlocked_powers.append(power_id)
+				equipped_power = power_id
+				save_progress()
+				return true
+	return false
+
+
+func buy_or_equip_skin(skin_id: String) -> bool:
+	for s in AURA_SKINS:
+		if String(s["id"]) == skin_id:
+			if unlocked_skins.has(skin_id):
+				equipped_skin = skin_id
+				save_progress()
+				return true
+			var cost := int(s["cost"])
+			if career_bank >= cost:
+				career_bank -= cost
+				unlocked_skins.append(skin_id)
+				equipped_skin = skin_id
+				save_progress()
+				return true
+	return false
+
+
+func roll_mutator(sector_num: int) -> Dictionary:
+	# First-ever Sector 1 run stays Standard Breach so onboarding is ultra-clean; after that, roll wild chaos!
+	if sector_num == 1 and not onboarding_completed:
+		active_mutator = MUTATORS[0]
+		return active_mutator
+	var idx := randi_range(0, MUTATORS.size() - 1)
+	active_mutator = MUTATORS[idx]
+	return active_mutator
+
+
+func get_mutator_id() -> String:
+	return String(active_mutator.get("id", "standard"))
+
+
+func roll_elevator_perks(count: int = 3) -> Array[Dictionary]:
+	var available: Array[Dictionary] = []
+	for p in PERK_POOL:
+		if not active_perks.has(String(p["id"])):
+			available.append(p)
+	available.shuffle()
+	var out: Array[Dictionary] = []
+	for i in range(mini(count, available.size())):
+		out.append(available[i])
+	return out
 
 
 func _process(delta: float) -> void:
@@ -137,7 +289,6 @@ func start_sector(sector_num: int, total_enemies: int, has_boss: bool, keep_prog
 	if not keep_progress:
 		reset_tower_run()
 		if sector_num >= 2:
-			# Direct jump to Sector 2 grants Sector 1's Spectral Arm so progression feels authentic
 			unlocked_soul_parts.append("left_hand")
 	current_sector = sector_num
 	floor_time = 0.0
@@ -160,9 +311,10 @@ func start_sector(sector_num: int, total_enemies: int, has_boss: bool, keep_prog
 func add_damage(amount: int, reason: String) -> void:
 	if amount <= 0:
 		return
-	var mult := 1.0 + minf(float(combo_count) * 0.15, 2.0)
+	var mult := (1.0 + minf(float(combo_count) * 0.15, 2.0)) * float(active_mutator.get("dmg_mult", 1.0))
 	var final_amount := int(round(float(amount) * mult))
 	insurance_damage += final_amount
+	career_bank += final_amount
 	damage_log.append({"item": reason, "cost": final_amount})
 	emit_signal("stats_changed")
 
@@ -183,7 +335,7 @@ func register_kill(enemy_name: String, weapon_desc: String, world_pos: Vector3, 
 
 	var kill_cost := (12000 if is_boss else 3500) + int(speed_kmh * 35.0)
 	if is_forbidden_combo:
-		kill_cost += 4500
+		kill_cost += (6800 if has_perk("combo_frenzy") else 4500)
 	add_damage(kill_cost, "%s (%s)" % [enemy_name, weapon_desc])
 
 	var kill_summary := "%s zlikvidovaný: %s (%.0f km/h)" % [enemy_name, weapon_desc, speed_kmh]
@@ -194,7 +346,6 @@ func register_kill(enemy_name: String, weapon_desc: String, world_pos: Vector3, 
 
 	AudioFX.set_hype_level(clampf(float(combo_count) / 4.0, 0.0, 1.0))
 
-	# GOD-TIER 21:9 SLOW-MO KILL-CAM ONLY ON LAST ENEMY OR MINI-BOSS (never annoying during fast combat!)
 	if is_boss or enemies_remaining == 0:
 		var tag := "MINI-BOSS ELIMINATED" if is_boss else "SECTOR FINALE"
 		emit_signal("finale_kill_cam_requested", corpse_node, world_pos, tag)
@@ -256,7 +407,7 @@ func consume_overload() -> bool:
 	return false
 
 
-func claim_soul_part(part_id: String, part_name: String, ability_desc: String, world_pos: Vector3) -> void:
+func claim_soul_part(part_id: String, part_name: String, ability_desc: String, _world_pos: Vector3) -> void:
 	if not unlocked_soul_parts.has(part_id):
 		unlocked_soul_parts.append(part_id)
 	last_claimed_part_name = part_name
@@ -266,8 +417,8 @@ func claim_soul_part(part_id: String, part_name: String, ability_desc: String, w
 		call_deferred("_capture_kill_snapshot")
 	emit_signal("vault_claimed", part_id, part_name, ability_desc)
 	emit_signal("stats_changed")
+	save_progress()
 
-	# On Sector 2 (current vertical-slice finale), complete the tower run with the grand Insurance Bill!
 	if current_sector >= 2:
 		call_deferred("_finish_tower_run")
 
@@ -279,6 +430,7 @@ func trigger_elevator_transition() -> void:
 	Engine.time_scale = 1.0
 	AudioFX.set_slowmo_intensity(0.0)
 	AudioFX.set_elevator_mode(true)
+	save_progress()
 	emit_signal("elevator_entered")
 
 
@@ -289,6 +441,7 @@ func report_player_death(reason: String) -> void:
 	is_running = false
 	Engine.time_scale = 1.0
 	AudioFX.play_sfx("death")
+	save_progress()
 	emit_signal("player_died", reason)
 
 
@@ -361,6 +514,7 @@ func _finish_tower_run() -> void:
 		"humanity_count": unlocked_soul_parts.size(),
 		"is_new_time_pb": is_new_time_pb,
 		"is_new_dmg_pb": is_new_dmg_pb,
-		"seed": "TOWER-S1S2-v065",
+		"career_bank": career_bank,
+		"seed": "TOWER-v07",
 	}
 	emit_signal("floor_cleared", summary)

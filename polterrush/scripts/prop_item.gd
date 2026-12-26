@@ -11,6 +11,7 @@ var durability: int = 2
 var _visual: Node3D = null
 var _highlight_ring: MeshInstance3D = null
 var _is_highlighted: bool = false
+var _is_combo_glow: bool = false
 var _spark_timer: float = 0.0
 
 
@@ -92,12 +93,27 @@ func _build_collider_and_visual() -> void:
 
 func set_highlighted(enabled: bool, color: Color = Color(0.12, 0.96, 1.0)) -> void:
 	_is_highlighted = enabled
-	if _highlight_ring != null:
-		_highlight_ring.visible = enabled
+	_refresh_ring(color)
+
+
+func set_combo_partner_glow(enabled: bool) -> void:
+	_is_combo_glow = enabled
+	if not _is_highlighted:
+		_refresh_ring(Color(1.0, 0.86, 0.12))
+
+
+func _refresh_ring(color: Color) -> void:
+	if _highlight_ring == null:
+		return
+	var show := _is_highlighted or _is_combo_glow
+	_highlight_ring.visible = show
+	if show:
+		var use_col := color if _is_highlighted else Color(1.0, 0.86, 0.12)
+		_highlight_ring.scale = Vector3.ONE * (1.25 if _is_combo_glow else 1.0)
 		var mat := _highlight_ring.material_override as StandardMaterial3D
 		if mat != null:
-			mat.albedo_color = color
-			mat.emission = color
+			mat.albedo_color = use_col
+			mat.emission = use_col
 
 
 func launch_as_projectile(velocity: Vector3, combo_id: String = "", combo_name: String = "") -> void:
@@ -111,8 +127,8 @@ func launch_as_projectile(velocity: Vector3, combo_id: String = "", combo_name: 
 
 
 func _physics_process(delta: float) -> void:
-	if _is_highlighted and _highlight_ring != null:
-		_highlight_ring.rotate_y(delta * 4.5)
+	if (_is_highlighted or _is_combo_glow) and _highlight_ring != null:
+		_highlight_ring.rotate_y(delta * (6.2 if _is_combo_glow else 4.5))
 
 	if is_lethal_projectile:
 		projectile_timer -= delta
@@ -160,12 +176,12 @@ func _on_body_entered(body: Node) -> void:
 
 	if body.has_method("shatter") and speed > 7.5:
 		body.shatter(global_position, linear_velocity.normalized())
-		if not armed_combo_id.is_empty() or prop_type == "gas_canister":
+		if not armed_combo_id.is_empty() or prop_type == "gas_canister" or GameManager.has_perk("volatile_props"):
 			detonate_combo(global_position)
 		return
 
 	if body.has_method("take_lethal_hit") and speed > 5.5:
-		if not armed_combo_id.is_empty() or prop_type == "gas_canister":
+		if not armed_combo_id.is_empty() or prop_type == "gas_canister" or GameManager.has_perk("volatile_props"):
 			detonate_combo(body.global_position)
 		else:
 			AudioFX.play_sfx(String(data["sfx"]))
@@ -174,7 +190,7 @@ func _on_body_entered(body: Node) -> void:
 			shatter_prop()
 		return
 
-	if (not armed_combo_id.is_empty() or prop_type == "gas_canister") and speed > 7.5:
+	if (not armed_combo_id.is_empty() or prop_type == "gas_canister" or GameManager.has_perk("volatile_props")) and speed > 7.5:
 		detonate_combo(global_position)
 
 

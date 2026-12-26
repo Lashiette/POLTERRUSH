@@ -2,6 +2,7 @@ class_name GhostHunter
 extends CharacterBody3D
 
 @export var hunter_type: String = "sweeper" # "sweeper", "sniper", "boss_shield", "boss_pyro"
+@export var is_vip_golden: bool = false
 
 const GRAVITY: float = 24.0
 
@@ -9,6 +10,8 @@ var is_boss: bool = false
 var hp: int = 1
 var max_hp: int = 1
 var display_name: String = "B.O.O. SECURITY BOT"
+var stun_timer: float = 0.0
+var _stun_spark_cd: float = 0.0
 
 var _is_dead: bool = false
 var _visual: Node3D
@@ -65,6 +68,28 @@ func _ready() -> void:
 
 	_visual = PropFactory.build_hunter_visual(hunter_type)
 	add_child(_visual)
+	if is_vip_golden:
+		display_name = "VIP GOLDEN UNIT [+$15,000]"
+		var gold_light := OmniLight3D.new()
+		gold_light.light_color = Color(1.0, 0.86, 0.14)
+		gold_light.light_energy = 4.2
+		gold_light.omni_range = 9.0
+		gold_light.position = Vector3(0, 1.8, 0)
+		add_child(gold_light)
+		var ring := MeshInstance3D.new()
+		var rm := TorusMesh.new()
+		rm.inner_radius = 0.85
+		rm.outer_radius = 1.0
+		ring.mesh = rm
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(1.0, 0.88, 0.16)
+		gmat.emission_enabled = true
+		gmat.emission = Color(1.0, 0.84, 0.12)
+		gmat.emission_energy_multiplier = 4.0
+		gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ring.material_override = gmat
+		ring.position = Vector3(0, 2.55, 0)
+		add_child(ring)
 	_anim_player = _find_anim_player(_visual)
 	_play_semantic_anim("idle")
 
@@ -177,6 +202,18 @@ func _physics_process(delta: float) -> void:
 		_hit_cooldown -= delta
 	if _hurt_invuln > 0.0:
 		_hurt_invuln -= delta
+	if stun_timer > 0.0:
+		stun_timer = maxf(0.0, stun_timer - delta)
+		_hide_fx()
+		velocity.x = lerpf(velocity.x, 0.0, clampf(delta * 4.0, 0.0, 1.0))
+		velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 4.0, 0.0, 1.0))
+		_play_semantic_anim("hit")
+		_stun_spark_cd -= delta
+		if _stun_spark_cd <= 0.0:
+			_stun_spark_cd = 0.25
+			FxSpawner.spawn_puff(get_tree().current_scene, global_position + Vector3(0, 1.6, 0), Color(0.18, 0.94, 1.0), 2, 0.55)
+		move_and_slide()
+		return
 
 	if _cached_player == null or not is_instance_valid(_cached_player):
 		var players := get_tree().get_nodes_in_group("player")
@@ -352,6 +389,24 @@ func can_be_hijacked() -> bool:
 	return (not _is_dead) and (not is_boss)
 
 
+func apply_stun(duration: float, label: String = "EMP STUNNED") -> void:
+	if _is_dead:
+		return
+	var eff_dur := duration * (0.55 if is_boss else 1.0)
+	stun_timer = maxf(stun_timer, eff_dur)
+	_aim_timer = 0.0
+	_laser_warn_stage = 0
+	_hide_fx()
+	ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.6, 0), label, Color(0.18, 0.94, 1.0), 76)
+	FxSpawner.spawn_puff(get_tree().current_scene, global_position + Vector3(0, 1.6, 0), Color(0.18, 0.94, 1.0), 5, 0.95)
+
+
+func apply_knockback(impulse: Vector3) -> void:
+	if _is_dead:
+		return
+	velocity += impulse * (0.45 if is_boss else 1.0)
+
+
 func consume_for_hijack() -> void:
 	if _is_dead:
 		return
@@ -367,7 +422,7 @@ func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, 
 	if _is_dead or _hurt_invuln > 0.0:
 		return
 
-	if hunter_type == "boss_shield" and not is_forbidden_combo and attacker_pos != Vector3.ZERO:
+	if hunter_type == "boss_shield" and stun_timer <= 0.0 and not is_forbidden_combo and attacker_pos != Vector3.ZERO:
 		var fwd := -global_transform.basis.z
 		var to_atk := (attacker_pos - global_position)
 		var flat_atk := Vector3(to_atk.x, 0.0, to_atk.z).normalized()
@@ -407,8 +462,8 @@ func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, 
 	FxSpawner.spawn_robot_explosion(get_tree().current_scene, global_position + Vector3(0, 1.4, 0), final_knock, is_boss)
 	AudioFX.play_sfx("boss_explode" if is_boss else "robot_explode", 0.06, 3.2 if is_boss else 2.2)
 
-	# Domino Chain-Reaction Blast: exploding robot splashes nearby bots within 4.4m (6.5m for boss)!
-	var splash_r := 6.5 if is_boss else 4.4
+	# Domino Chain-Reaction Blast: exploding robot splashes nearby bots within 4.4m (or 9.0m with Domino Detonator perk)!
+	var splash_r := 9.0 if GameManager.has_perk("domino_king") else (6.5 if is_boss else 4.4)
 	for other in get_tree().get_nodes_in_group("enemies"):
 		if other == self or not is_instance_valid(other):
 			continue
@@ -416,6 +471,10 @@ func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, 
 		if odist <= splash_r and other.has_method("take_lethal_hit"):
 			var odir: Vector3 = (other.global_position - global_position).normalized() + Vector3(0, 0.55, 0)
 			other.take_lethal_hit(odir.normalized() * 24.0, "CHAIN ROBOT BLAST", 118.0, true, global_position)
+
+	if is_vip_golden:
+		GameManager.add_damage(15000, "VIP GOLDEN ROBOT BOUNTY")
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.0, 0), "VIP BOUNTY +$15,000!", Color(1.0, 0.88, 0.14), 108)
 
 	var corpse := _spawn_flying_corpse(final_knock)
 	GameManager.register_kill(display_name, weapon_desc, global_position, speed_kmh, is_forbidden_combo, is_boss, corpse)

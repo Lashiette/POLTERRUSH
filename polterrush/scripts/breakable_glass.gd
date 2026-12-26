@@ -70,6 +70,10 @@ func shatter(hit_pos: Vector3, impulse_dir: Vector3) -> void:
 	var dmg_val := 2200 if is_exterior_window else 850
 	var dmg_label := "Panoramatické okno mrakodrapu" if is_exterior_window else "Sklenená kancelárska stena"
 	GameManager.add_damage(dmg_val, dmg_label)
+	if GameManager.has_perk("glass_vampire"):
+		for p in get_tree().get_nodes_in_group("player"):
+			if is_instance_valid(p) and p.has_method("on_glass_vampire_trigger"):
+				p.on_glass_vampire_trigger()
 
 	var root := get_tree().current_scene
 	if root != null:

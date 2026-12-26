@@ -207,29 +207,7 @@ func _build_perk_ui() -> void:
 	hbox.add_theme_constant_override("separation", 20)
 	_ui_layer.add_child(hbox)
 
-	var perks := [
-		{
-			"id": "phase_ghost",
-			"code": "MOD-01",
-			"title": "PHASE OVERCLOCK",
-			"desc": "+60% Slow-Mo duration\n+50% Ghost Flight reserve\nHigher vertical air thrust",
-			"col": Color(0.14, 0.94, 1.0),
-		},
-		{
-			"id": "chain_blast",
-			"code": "MOD-02",
-			"title": "THERMAL CHAIN",
-			"desc": "+45% Blast radius on all combos\n2x Armor damage vs Mini-Boss Mechs",
-			"col": Color(1.0, 0.44, 0.10),
-		},
-		{
-			"id": "hyper_overload",
-			"code": "MOD-03",
-			"title": "HYPER OVERLOAD",
-			"desc": "Polter-Overload charges in 2 kills\ninstead of 4",
-			"col": Color(1.0, 0.84, 0.14),
-		},
-	]
+	var perks := GameManager.roll_elevator_perks(3)
 
 	for p in perks:
 		var panel := PanelContainer.new()

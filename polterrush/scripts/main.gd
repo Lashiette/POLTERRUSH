@@ -6,6 +6,7 @@ var _hud: HudController = null
 var _menu: MenuController = null
 var _elevator_ride: ElevatorRide = null
 var _world_env: WorldEnvironment = null
+var _moon_light: DirectionalLight3D = null
 var _menu_cam: Camera3D = null
 var _menu_cam_angle: float = 0.0
 var _in_menu: bool = true
@@ -92,13 +93,13 @@ func _setup_environment() -> void:
 	_apply_graphics_quality(GameManager.graphics_quality)
 
 	# Crisp Neon-Noir Moonlight + Warm Cyberpunk Horizon Rim Light!
-	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-34.0, -58.0, 0.0)
-	moon.light_color = Color(0.68, 0.86, 1.0)
-	moon.light_energy = 1.25
-	moon.shadow_enabled = true
-	moon.shadow_bias = 0.025
-	add_child(moon)
+	_moon_light = DirectionalLight3D.new()
+	_moon_light.rotation_degrees = Vector3(-34.0, -58.0, 0.0)
+	_moon_light.light_color = Color(0.68, 0.86, 1.0)
+	_moon_light.light_energy = 1.25
+	_moon_light.shadow_enabled = true
+	_moon_light.shadow_bias = 0.025
+	add_child(_moon_light)
 
 	var neon_rim := DirectionalLight3D.new()
 	neon_rim.rotation_degrees = Vector3(-22.0, 128.0, 0.0)
@@ -187,6 +188,11 @@ func _enter_main_menu() -> void:
 	add_child(_arena)
 	_arena.build_sector(1, true) # Decorative only: zero live AI/rigidbody churn in Main Menu!
 
+	if _world_env != null and _world_env.environment != null:
+		_world_env.environment.ambient_light_energy = 0.55
+	if _moon_light != null:
+		_moon_light.light_energy = 1.25
+
 	_menu_cam.current = true
 	AudioFX.set_elevator_mode(false)
 	AudioFX.set_slowmo_intensity(0.28)
@@ -214,9 +220,17 @@ func _start_sector(sector_num: int, keep_progress: bool) -> void:
 	_menu.show_screen(MenuController.Screen.NONE)
 	_clear_play_objects()
 
-	# Pre-set boss_alive BEFORE building arena so SoulVault initializes locked!
+	# Pre-set boss_alive & roll Roguelike Floor Mutator BEFORE building arena!
 	GameManager.boss_alive = true
 	GameManager.current_sector = sector_num
+	GameManager.roll_mutator(sector_num)
+
+	# Blackout Protocol mutator dramatically dims ambient & moonlight so neon glows pop!
+	var is_blackout := GameManager.get_mutator_id() == "blackout"
+	if _world_env != null and _world_env.environment != null:
+		_world_env.environment.ambient_light_energy = 0.14 if is_blackout else 0.55
+	if _moon_light != null:
+		_moon_light.light_energy = 0.28 if is_blackout else 1.25
 
 	_arena = OfficeArena.new()
 	add_child(_arena)

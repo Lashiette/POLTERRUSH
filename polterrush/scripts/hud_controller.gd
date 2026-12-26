@@ -16,7 +16,6 @@ var _impact_alpha: float = 0.0
 var _impact_frame_timer: float = 0.0
 var _markers: HudMarkers
 
-# 21:9 Cinema Letterbox Bars for Finale Slow-Mo Kill-Cam!
 var _cinema_top: ColorRect
 var _cinema_bot: ColorRect
 var _cinema_tag: Label
@@ -24,6 +23,7 @@ var _cinema_active: bool = false
 
 var _timer_label: Label
 var _sector_label: Label
+var _mutator_label: Label
 var _enemies_label: Label
 var _damage_label: Label
 var _rank_label: Label
@@ -34,16 +34,31 @@ var _boss_box: VBoxContainer
 var _boss_name_lbl: Label
 var _boss_hp_bar: ProgressBar
 
+# Interactive 3-Step First-Run Onboarding Banner
+var _onboard_panel: PanelContainer
+var _onboard_label: Label
+
 var _crosshair: Control
 var _target_hint: Label
 var _slowmo_bar: ProgressBar
 var _flight_bar: ProgressBar
 var _hijack_bar: ProgressBar
-var _power_label: Label
-var _power_bar: ProgressBar
 
+# Clean 3-Slot Action Dock ([LMB] | [E] COMBO | [Q] SUPERPOWER + Air Slam Pill)
+var _dock_container: VBoxContainer
 var _vessel_label: Label
-var _action_label: Label
+var _air_slam_pill: Label
+var _lmb_card: PanelContainer
+var _lmb_title: Label
+var _lmb_sub: Label
+var _e_card: PanelContainer
+var _e_title: Label
+var _e_sub: Label
+var _q_card: PanelContainer
+var _q_title: Label
+var _q_sub: Label
+var _q_bar: ProgressBar
+
 var _combo_banner: Label
 var _banner_timer: float = 0.0
 
@@ -80,7 +95,7 @@ func bind_player(p: PlayerController) -> void:
 
 
 func _on_impact_flash(col: Color) -> void:
-	_impact_alpha = 0.30
+	_impact_alpha = 0.28
 	_impact_flash_rect.color = Color(col.r, col.g, col.b, _impact_alpha)
 	_impact_flash_rect.visible = true
 
@@ -99,6 +114,7 @@ func _on_cinema_mode_changed(active: bool, tag: String) -> void:
 	_cinema_tag.text = tag + "  //  [LMB] SKIP" if active else ""
 	_cinema_tag.visible = active
 	_crosshair.visible = not active
+	_dock_container.visible = not active
 	var target_h := 88.0 if active else 0.0
 	var tw := create_tween()
 	tw.set_parallel(true)
@@ -140,9 +156,10 @@ func _process(delta: float) -> void:
 		_slowmo_bar.value = float(st["slowmo_ratio"]) * 100.0
 		_flight_bar.value = float(st["flight_ratio"]) * 100.0
 
+		# Live 3-Slot Action Dock Refresh (zero confusion about what LMB / E / Q / C do!)
+		_refresh_action_dock(st)
+
 		var hijacking := bool(st["is_hijacking"])
-		var h_ready := bool(st.get("hijack_ready", false))
-		var h_cd := float(st.get("hijack_cooldown", 0.0))
 		var h_ammo := int(st.get("hijack_ammo", 0))
 		var h_max_ammo := int(st.get("hijack_max_ammo", 8))
 		var h_time := float(st["hijack_timer"])
@@ -157,21 +174,15 @@ func _process(delta: float) -> void:
 			_hijack_visor_header.text = "NEURAL LINK // B.O.O. UNIT-OS   |   PLASMA CELLS: %d/%d   |   OVERLOAD: %.1fs" % [h_ammo, h_max_ammo, h_time]
 			_hijack_visor_header.modulate = Color(1.0, 0.24, 0.16) if warn > 0.5 else Color(1.0, 0.48, 0.42)
 			_hijack_bar.value = float(st["hijack_ratio"]) * 100.0
-			_vessel_label.text = "NEURAL HIJACK  //  CELLS %d/%d  //  %.1fs" % [h_ammo, h_max_ammo, h_time]
-			_power_label.text = "[Q / F] DETONATE ROBOT  (%.1fs)" % h_time
-			_power_label.modulate = Color(1.0, 0.22, 0.18)
-			_power_bar.value = float(st["hijack_ratio"]) * 100.0
-			_power_bar.modulate = Color(1.0, 0.22, 0.18)
-		elif h_ready:
-			_power_label.text = "[Q] NEURAL HIJACK  //  READY"
-			_power_label.modulate = Color(1.0, 0.30, 0.26)
-			_power_bar.value = 100.0
-			_power_bar.modulate = Color(1.0, 0.24, 0.20)
-		else:
-			_power_label.text = "[Q] NEURAL HIJACK  //  %.1fs" % h_cd
-			_power_label.modulate = Color(0.68, 0.74, 0.82)
-			_power_bar.value = float(st.get("hijack_charge_ratio", 0.0)) * 100.0
-			_power_bar.modulate = Color(1.0, 0.62, 0.14)
+
+		# Live 3-Step Interactive Onboarding Banner (disappears forever after first combo!)
+		var step := int(st.get("onboarding_step", 3))
+		_onboard_panel.visible = (step < 3) and (not _cinema_active) and (not GameManager.is_floor_complete)
+		if _onboard_panel.visible:
+			match step:
+				0: _onboard_label.text = "TUTORIAL 1/3:  Namier na STOLICKU  ->  Drz [RMB] a pusti pre POSEDNUTIE"
+				1: _onboard_label.text = "TUTORIAL 2/3:  Najdi ZLATO SVIETIACI predmet (HASICAK)  ->  Stlac [E] pre KOMBO!"
+				2: _onboard_label.text = "TUTORIAL 3/3:  KOMBO NABITE!  ->  Stlac [LMB] a odpal ho cez sklo!"
 
 		if _cinema_active:
 			_target_hint.text = ""
@@ -180,26 +191,96 @@ func _process(delta: float) -> void:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not GameManager.is_floor_complete and not get_tree().paused:
 			_target_hint.text = "CLICK WINDOW TO LOCK CURSOR"
 			_target_hint.modulate = Color(1.0, 0.88, 0.16)
-		elif bool(st["targeted_robot"]) and h_ready and not hijacking:
-			_target_hint.text = "[Q] NEURAL HIJACK  //  1ST-PERSON CONTROL (4.2s / 8 CELLS)"
+		elif bool(st["targeted_robot"]) and bool(st["hijack_ready"]) and not hijacking:
+			_target_hint.text = "[Q] NEURAL HIJACK  (4.2s / 8 CELLS)"
 			_target_hint.modulate = Color(1.0, 0.24, 0.20)
 		else:
 			var tgt := String(st["targeted_prop"])
 			if not tgt.is_empty():
 				var tdata := ComboSystem.get_prop(tgt)
 				var cur := String(st["prop"])
-				var potential := ComboSystem.check_forbidden_combo(cur, tgt) if not cur.is_empty() else {}
+				var potential := ComboSystem.check_forbidden_combo(cur, tgt) if (not cur.is_empty() and String(st["combo_name"]).is_empty()) else {}
 				if not potential.is_empty():
-					_target_hint.text = "[E] FUSE COMBO: %s   |   [RMB] ZIP" % String(potential["name"])
-					_target_hint.modulate = Color(1.0, 0.86, 0.14)
+					_target_hint.text = "[E] FUSE COMBO -> %s!" % String(potential["name"])
+					_target_hint.modulate = Color(1.0, 0.86, 0.12)
 				elif cur.is_empty():
-					_target_hint.text = "[RMB / LMB] POSSESS %s" % String(tdata["short"])
-					_target_hint.modulate = Color(0.14, 0.95, 1.0)
+					_target_hint.text = "[RMB] POSSESS %s  (%s)" % [String(tdata["short"]), String(tdata["ability_tag"])]
+					_target_hint.modulate = GameManager.get_skin_color()
 				else:
-					_target_hint.text = "[RMB] ZIP TO %s   |   [E] SNAP" % String(tdata["short"])
-					_target_hint.modulate = Color(0.14, 0.95, 1.0)
+					_target_hint.text = "[RMB] SWAP TO %s  (%s)" % [String(tdata["short"]), String(tdata["ability_tag"])]
+					_target_hint.modulate = GameManager.get_skin_color()
 			else:
 				_target_hint.text = ""
+
+
+func _refresh_action_dock(st: Dictionary) -> void:
+	# 1) LMB Card
+	var lmb_col: Color = st.get("lmb_col", Color(0.14, 0.94, 1.0))
+	_lmb_title.text = "[LMB]  " + String(st.get("lmb_tag", "ACTION"))
+	_lmb_title.add_theme_color_override("font_color", lmb_col)
+	_lmb_sub.text = String(st.get("lmb_desc", ""))
+	_set_card_border(_lmb_card, lmb_col)
+
+	# 2) [E] Combo Card (Turns BRIGHT GOLD whenever a combo partner is near or combo is armed!)
+	var e_gold := bool(st.get("e_gold", false))
+	var e_col := Color(1.0, 0.86, 0.12) if e_gold else Color(0.45, 0.56, 0.68)
+	_e_title.text = "[E]  " + String(st.get("e_tag", "COMBO"))
+	_e_title.add_theme_color_override("font_color", e_col if e_gold else Color(0.86, 0.92, 0.98))
+	_e_sub.text = String(st.get("e_desc", ""))
+	_set_card_border(_e_card, e_col)
+
+	# 3) [Q] Superpower Card
+	var q_name := String(st.get("q_name", "NEURAL HIJACK"))
+	var q_col: Color = st.get("q_col", Color(1.0, 0.24, 0.20))
+	var hijacking := bool(st["is_hijacking"])
+	var q_ready := bool(st.get("hijack_ready", false))
+	var q_cd := float(st.get("hijack_cooldown", 0.0))
+	if hijacking:
+		_q_title.text = "[Q]  DETONATE (%.1fs)" % float(st["hijack_timer"])
+		_q_title.add_theme_color_override("font_color", Color(1.0, 0.22, 0.18))
+		_q_sub.text = "Self-destruct explosion + eject"
+		_q_bar.value = float(st["hijack_ratio"]) * 100.0
+		_q_bar.modulate = Color(1.0, 0.22, 0.18)
+		_set_card_border(_q_card, Color(1.0, 0.22, 0.18))
+	elif q_ready:
+		_q_title.text = "[Q]  " + q_name
+		_q_title.add_theme_color_override("font_color", q_col)
+		_q_sub.text = "READY  (Press Q to unleash)"
+		_q_bar.value = 100.0
+		_q_bar.modulate = q_col
+		_set_card_border(_q_card, q_col)
+	else:
+		_q_title.text = "[Q]  " + q_name
+		_q_title.add_theme_color_override("font_color", Color(0.62, 0.68, 0.76))
+		_q_sub.text = "CHARGING: %.1fs  (Combos -4s)" % q_cd
+		_q_bar.value = float(st.get("hijack_charge_ratio", 0.0)) * 100.0
+		_q_bar.modulate = Color(1.0, 0.62, 0.14)
+		_set_card_border(_q_card, Color(0.32, 0.38, 0.48))
+
+	# Air Slam contextual indicator (ONLY visible while airborne!)
+	_air_slam_pill.visible = bool(st.get("can_air_slam", false))
+
+
+func _set_card_border(panel: PanelContainer, col: Color) -> void:
+	var sb := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb != null:
+		sb.border_color = col
+
+
+func _make_dock_card(border_col: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.10, 0.84)
+	sb.border_color = border_col
+	sb.border_width_top = 3
+	sb.border_width_left = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(9)
+	p.add_theme_stylebox_override("panel", sb)
+	return p
 
 
 func _build_hud() -> void:
@@ -216,7 +297,6 @@ func _build_hud() -> void:
 	_slowmo_vignette.visible = false
 	add_child(_slowmo_vignette)
 
-	# First-Person Robotic Helmet Visor Overlay during [Q] Neural Hijack!
 	_hijack_visor_rect = ColorRect.new()
 	_hijack_visor_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var hv_mat := ShaderMaterial.new()
@@ -250,7 +330,7 @@ func _build_hud() -> void:
 	_markers = HudMarkers.new()
 	add_child(_markers)
 
-	# 21:9 Cinema Letterbox Bars (slide in ONLY on Finale / Boss Kill-Cam!)
+	# 21:9 Cinema Letterbox Bars
 	_cinema_top = ColorRect.new()
 	_cinema_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_cinema_top.offset_bottom = 0.0
@@ -271,18 +351,33 @@ func _build_hud() -> void:
 	_cinema_tag.visible = false
 	add_child(_cinema_tag)
 
-	# TOP-LEFT MINIMALIST TELEMETRY (Control / Ghostrunner style — ZERO emojis!)
+	# TOP-LEFT CLEAN TELEMETRY + ACTIVE FLOOR MUTATOR
 	var tl := VBoxContainer.new()
-	tl.position = Vector2(24, 20)
+	tl.position = Vector2(24, 18)
 	tl.add_theme_constant_override("separation", 2)
 	add_child(tl)
 
-	_sector_label = _make_label("SECTOR 01  //  OFFICE ATRIUM", 13, Color(0.14, 0.94, 1.0), Color(0.03, 0.04, 0.06))
+	_sector_label = _make_label("SECTOR 01  //  NIGHT OFFICE", 13, Color(0.14, 0.94, 1.0), Color(0.03, 0.04, 0.06))
 	_timer_label = _make_label("0.00s", 26, Color(0.98, 0.98, 1.0), Color(0.03, 0.04, 0.06))
-	_enemies_label = _make_label("HUMANITY 0/5   //   UNITS 7", 14, Color(0.80, 0.86, 0.94), Color(0.03, 0.04, 0.06))
+	_enemies_label = _make_label("HUMANITY 0/5   //   UNITS 7", 13, Color(0.80, 0.86, 0.94), Color(0.03, 0.04, 0.06))
+	_mutator_label = _make_label("", 12, Color(1.0, 0.84, 0.14), Color(0.03, 0.04, 0.06))
 	tl.add_child(_sector_label)
 	tl.add_child(_timer_label)
 	tl.add_child(_enemies_label)
+	tl.add_child(_mutator_label)
+
+	# TOP-CENTER INTERACTIVE 3-STEP ONBOARDING STRIP
+	_onboard_panel = _make_dock_card(Color(1.0, 0.86, 0.14))
+	_onboard_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_onboard_panel.offset_left = -330
+	_onboard_panel.offset_right = 330
+	_onboard_panel.offset_top = 18
+	_onboard_panel.offset_bottom = 62
+	_onboard_panel.visible = false
+	add_child(_onboard_panel)
+	_onboard_label = _make_label("", 15, Color(1.0, 0.94, 0.35), Color.BLACK)
+	_onboard_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_onboard_panel.add_child(_onboard_label)
 
 	# TOP-CENTER BOSS BAR
 	_boss_box = VBoxContainer.new()
@@ -305,16 +400,16 @@ func _build_hud() -> void:
 	var tr := VBoxContainer.new()
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	tr.offset_left = -280
-	tr.offset_top = 20
+	tr.offset_top = 18
 	tr.offset_right = -24
 	tr.add_theme_constant_override("separation", 2)
 	add_child(tr)
 
 	_damage_label = _make_label("$0", 26, Color(1.0, 0.86, 0.14), Color(0.03, 0.04, 0.06))
 	_damage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_rank_label = _make_label("RANK D", 20, Color(0.14, 0.94, 1.0), Color(0.03, 0.04, 0.06))
+	_rank_label = _make_label("RANK D", 19, Color(0.14, 0.94, 1.0), Color(0.03, 0.04, 0.06))
 	_rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_combo_label = _make_label("", 18, Color(1.0, 0.44, 0.12), Color(0.03, 0.04, 0.06))
+	_combo_label = _make_label("", 17, Color(1.0, 0.44, 0.12), Color(0.03, 0.04, 0.06))
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_overload_bar = ProgressBar.new()
 	_overload_bar.custom_minimum_size = Vector2(180, 7)
@@ -364,8 +459,8 @@ func _build_hud() -> void:
 
 	_target_hint = _make_label("", 15, Color(0.14, 0.95, 1.0), Color(0.03, 0.04, 0.06))
 	_target_hint.set_anchors_preset(Control.PRESET_CENTER)
-	_target_hint.offset_left = -280
-	_target_hint.offset_right = 280
+	_target_hint.offset_left = -300
+	_target_hint.offset_right = 300
 	_target_hint.offset_top = 34
 	_target_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_target_hint)
@@ -379,40 +474,69 @@ func _build_hud() -> void:
 	_combo_banner.visible = false
 	add_child(_combo_banner)
 
-	# BOTTOM-LEFT SUPERPOWER WIDGET ([Q] NEURAL HIJACK)
-	var bl := VBoxContainer.new()
-	bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	bl.offset_left = 24
-	bl.offset_top = -64
-	bl.offset_right = 310
-	bl.offset_bottom = -18
-	bl.add_theme_constant_override("separation", 4)
-	add_child(bl)
+	# === BOTTOM-CENTER CRYSTAL-CLEAR 3-SLOT ACTION DOCK ===
+	_dock_container = VBoxContainer.new()
+	_dock_container.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_dock_container.offset_left = -410
+	_dock_container.offset_right = 410
+	_dock_container.offset_top = -126
+	_dock_container.offset_bottom = -14
+	_dock_container.add_theme_constant_override("separation", 5)
+	add_child(_dock_container)
 
-	_power_label = _make_label("[Q] NEURAL HIJACK  //  READY", 14, Color(1.0, 0.30, 0.26), Color(0.03, 0.04, 0.06))
-	_power_bar = ProgressBar.new()
-	_power_bar.custom_minimum_size = Vector2(220, 8)
-	_power_bar.max_value = 100.0
-	_power_bar.value = 100.0
-	_power_bar.modulate = Color(1.0, 0.24, 0.20)
-	_power_bar.show_percentage = false
-	bl.add_child(_power_label)
-	bl.add_child(_power_bar)
+	var top_bar := HBoxContainer.new()
+	top_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_bar.add_theme_constant_override("separation", 18)
+	_dock_container.add_child(top_bar)
 
-	# BOTTOM SLEEK VESSEL STATUS (minimal, zero control spam!)
-	var bot := VBoxContainer.new()
-	bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bot.offset_top = -72
-	bot.offset_bottom = -16
-	bot.add_theme_constant_override("separation", 2)
-	add_child(bot)
+	_vessel_label = _make_label("SPECTRAL FORM  [1-HIT]", 15, Color(0.14, 0.94, 1.0), Color(0.03, 0.04, 0.06))
+	_air_slam_pill = _make_label("[C / CTRL] AIR SLAM READY", 13, Color(1.0, 0.76, 0.14), Color(0.03, 0.04, 0.06))
+	_air_slam_pill.visible = false
+	top_bar.add_child(_vessel_label)
+	top_bar.add_child(_air_slam_pill)
 
-	_vessel_label = _make_label("SPECTRAL FORM", 20, Color(0.14, 0.94, 1.0), Color(0.03, 0.04, 0.06))
-	_vessel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_action_label = _make_label("", 13, Color(0.78, 0.84, 0.92), Color(0.03, 0.04, 0.06))
-	_action_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bot.add_child(_vessel_label)
-	bot.add_child(_action_label)
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 10)
+	_dock_container.add_child(cards)
+
+	# Card 1: [LMB] Current Item / Combo Action
+	_lmb_card = _make_dock_card(Color(0.14, 0.94, 1.0))
+	cards.add_child(_lmb_card)
+	var vb1 := VBoxContainer.new()
+	vb1.add_theme_constant_override("separation", 2)
+	_lmb_card.add_child(vb1)
+	_lmb_title = _make_label("[LMB]  GHOST DASH", 14, Color(0.14, 0.94, 1.0), Color.BLACK)
+	_lmb_sub = _make_label("Aim + RMB to possess", 12, Color(0.76, 0.82, 0.90), Color.BLACK)
+	vb1.add_child(_lmb_title)
+	vb1.add_child(_lmb_sub)
+
+	# Card 2: [E] Live Combo Partner Radar
+	_e_card = _make_dock_card(Color(0.45, 0.56, 0.68))
+	cards.add_child(_e_card)
+	var vb2 := VBoxContainer.new()
+	vb2.add_theme_constant_override("separation", 2)
+	_e_card.add_child(vb2)
+	_e_title = _make_label("[E]  COMBO RADAR", 14, Color(0.86, 0.92, 0.98), Color.BLACK)
+	_e_sub = _make_label("Possess a prop first", 12, Color(0.76, 0.82, 0.90), Color.BLACK)
+	vb2.add_child(_e_title)
+	vb2.add_child(_e_sub)
+
+	# Card 3: [Q] Equipped Superpower
+	_q_card = _make_dock_card(Color(1.0, 0.24, 0.20))
+	cards.add_child(_q_card)
+	var vb3 := VBoxContainer.new()
+	vb3.add_theme_constant_override("separation", 3)
+	_q_card.add_child(vb3)
+	_q_title = _make_label("[Q]  NEURAL HIJACK", 14, Color(1.0, 0.24, 0.20), Color.BLACK)
+	_q_sub = _make_label("READY", 11, Color(0.76, 0.82, 0.90), Color.BLACK)
+	_q_bar = ProgressBar.new()
+	_q_bar.custom_minimum_size = Vector2(0, 6)
+	_q_bar.max_value = 100.0
+	_q_bar.value = 100.0
+	_q_bar.show_percentage = false
+	vb3.add_child(_q_title)
+	vb3.add_child(_q_sub)
+	vb3.add_child(_q_bar)
 
 	_death_overlay = ColorRect.new()
 	_death_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -503,8 +627,8 @@ func _build_invoice_panel() -> void:
 	vbox.add_child(inv_btns)
 
 	var menu_btn := Button.new()
-	menu_btn.text = "MAIN MENU"
-	menu_btn.custom_minimum_size = Vector2(160, 44)
+	menu_btn.text = "MAIN MENU / BLACK MARKET"
+	menu_btn.custom_minimum_size = Vector2(210, 44)
 	menu_btn.pressed.connect(func(): emit_signal("main_menu_requested"))
 	inv_btns.add_child(menu_btn)
 
@@ -530,6 +654,10 @@ func _refresh_stats() -> void:
 	_sector_label.text = "SECTOR 01  //  NIGHT OFFICE" if GameManager.current_sector == 1 else "SECTOR 02  //  NEON KITCHEN"
 	var hum := GameManager.unlocked_soul_parts.size()
 	_enemies_label.text = "HUMANITY %d/5   //   UNITS %d/%d" % [hum, GameManager.enemies_remaining, GameManager.enemies_total]
+	var mut: Dictionary = GameManager.active_mutator
+	var mut_id := String(mut.get("id", "standard"))
+	_mutator_label.text = ("EVENT: " + String(mut.get("name", "")) + "  //  " + String(mut.get("desc", ""))) if mut_id != "standard" else ""
+	_mutator_label.add_theme_color_override("font_color", mut.get("col", Color(1.0, 0.84, 0.14)))
 	_damage_label.text = "$%d" % GameManager.insurance_damage
 	_rank_label.text = "RANK %s" % GameManager.get_style_rank()
 	_combo_label.text = "COMBO x%d" % GameManager.combo_count if GameManager.combo_count > 1 else ""
@@ -546,7 +674,7 @@ func _on_boss_status_changed(bname: String, hp: int, max_hp: int) -> void:
 	_boss_hp_bar.value = float(hp)
 
 
-func _on_vault_claimed(_pid: String, pname: String, desc: String) -> void:
+func _on_vault_claimed(_pid: String, pname: String, _desc: String) -> void:
 	if GameManager.current_sector == 1:
 		_combo_banner.text = "%s ACQUIRED  //  ELEVATOR DOORS OPEN" % pname
 		_combo_banner.visible = true
@@ -559,34 +687,28 @@ func _on_player_state_changed(st: Dictionary) -> void:
 	var cname := String(st["combo_name"])
 
 	if bool(st["is_hijacking"]):
-		_vessel_label.text = "HIJACKED ROBOT  //  %.1fs" % float(st["hijack_timer"])
+		_vessel_label.text = "HIJACKED SECURITY ROBOT  //  CELLS %d/%d" % [int(st.get("hijack_ammo", 0)), int(st.get("hijack_max_ammo", 8))]
 		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.24, 0.20))
-		_action_label.text = "[LMB] HOLD: RAPID PLASMA FIRE   |   [Q / F] SELF-DESTRUCT EJECT"
 	elif bool(st["is_overload"]):
-		_vessel_label.text = "POLTER-OVERLOAD"
+		_vessel_label.text = "POLTER-OVERLOAD  //  UNSTOPPABLE"
 		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.10))
-		_action_label.text = "UNSTOPPABLE DEMOLITION"
 	elif p.is_empty():
-		_vessel_label.text = "SPECTRAL FORM  [1-HIT]"
-		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.30, 0.24))
-		_action_label.text = "[RMB] POSSESS PROP   |   [Q] HIJACK ROBOT   |   HOLD [SPACE] FLIGHT"
+		_vessel_label.text = "SPECTRAL FORM  [1-HIT]  //  HOLD [SPACE] TO FLY"
+		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.28))
 	else:
 		var pdata := ComboSystem.get_prop(p)
 		var dur := int(st.get("durability", 1))
 		var max_dur := maxi(1, int(st.get("max_durability", 1)))
 		var pips := "  [" + "#".repeat(clampi(dur, 0, max_dur)) + ".".repeat(clampi(max_dur - dur, 0, max_dur)) + "]"
 		if not cname.is_empty():
-			_vessel_label.text = "%s  //  %s + %s%s" % [cname, String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), pips]
+			_vessel_label.text = "%s  (%s + %s)%s" % [cname, String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), pips]
 			_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.14))
-			_action_label.text = String(st["combo_desc"])
 		elif not f.is_empty():
 			_vessel_label.text = "%s + %s%s" % [String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), pips]
 			_vessel_label.add_theme_color_override("font_color", Color(0.14, 0.94, 1.0))
-			_action_label.text = String(pdata["action"])
 		else:
-			_vessel_label.text = String(pdata["name"]).to_upper() + pips
+			_vessel_label.text = String(pdata["name"]).to_upper() + pips + "  //  [F] THROW"
 			_vessel_label.add_theme_color_override("font_color", pdata["color"])
-			_action_label.text = String(pdata["action"]) + "   |   [E] FUSE   |   [F] THROW"
 
 
 func _on_combo_discovered(_cid: String, cname: String) -> void:
@@ -603,24 +725,26 @@ func _on_player_died(reason: String) -> void:
 func _on_floor_cleared(summary: Dictionary) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_boss_box.visible = false
+	_onboard_panel.visible = false
+	_dock_container.visible = false
 	_invoice_panel.visible = true
 	_invoice_rank.text = "RANK %s  //  HUMANITY %d/5" % [String(summary["rank"]), int(summary.get("humanity_count", 2))]
 	var pb_t := "  [NEW PB!]" if bool(summary.get("is_new_time_pb", false)) else ""
 	var pb_d := "  [NEW RECORD!]" if bool(summary.get("is_new_dmg_pb", false)) else ""
-	_invoice_stats.text = "Reclaimed: %s\nTotal Time: %.2f s%s\nTotal Property Damage: $%d%s\nRobots Neutralized: %d\nMax Combo: x%d   |   Deaths: %d" % [
+	_invoice_stats.text = "Reclaimed: %s\nTotal Time: %.2f s%s\nProperty Damage: $%d%s\nBlack Market Bank: $%d\nRobots Neutralized: %d  |  Deaths: %d" % [
 		String(summary.get("soul_part_name", "LEGS")),
 		float(summary["time"]),
 		pb_t,
 		int(summary["damage"]),
 		pb_d,
+		int(summary.get("career_bank", GameManager.career_bank)),
 		int(summary.get("enemies_killed", 0)),
-		int(summary["max_combo"]),
 		int(summary["deaths"]),
 	]
 	_invoice_best_kill.text = "%s\nTOP INCIDENT: %s" % [String(summary.get("soul_ability", "")), String(summary["best_kill"])]
 	var combos: Array = summary["combos_found"]
 	if combos.is_empty():
-		_invoice_combos.text = "TIP: Fuse props with [E] to trigger 10 secret Forbidden Combos."
+		_invoice_combos.text = "TIP: Follow glowing GOLD props and press [E] to fuse Forbidden Combos!"
 	else:
 		_invoice_combos.text = "Discovered Combos (%d/10): %s" % [combos.size(), ", ".join(combos)]
 	var snap: Texture2D = summary["snapshot"]

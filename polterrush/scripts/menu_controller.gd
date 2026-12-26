@@ -8,7 +8,7 @@ signal restart_game_requested
 signal main_menu_requested
 signal graphics_quality_changed(level: int)
 
-enum Screen { NONE, MAIN, BRIEFING, PAUSE, HELP, SETTINGS }
+enum Screen { NONE, MAIN, BRIEFING, PAUSE, HELP, SETTINGS, MARKET }
 
 var current_screen: Screen = Screen.MAIN
 var _return_screen: Screen = Screen.MAIN
@@ -19,6 +19,10 @@ var _briefing_panel: PanelContainer
 var _pause_panel: PanelContainer
 var _help_panel: PanelContainer
 var _settings_panel: PanelContainer
+var _market_panel: PanelContainer
+var _market_bank_lbl: Label
+var _market_powers_box: VBoxContainer
+var _market_skins_box: HBoxContainer
 
 var _sens_value_lbl: Label
 var _music_value_lbl: Label
@@ -44,11 +48,14 @@ func show_screen(screen: Screen) -> void:
 	_pause_panel.visible = (screen == Screen.PAUSE)
 	_help_panel.visible = (screen == Screen.HELP)
 	_settings_panel.visible = (screen == Screen.SETTINGS)
+	_market_panel.visible = (screen == Screen.MARKET)
 
 	if screen == Screen.MAIN:
 		_refresh_records()
 	elif screen == Screen.HELP:
 		_refresh_encyclopedia()
+	elif screen == Screen.MARKET:
+		_refresh_market()
 
 	if any_visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -65,6 +72,7 @@ func _build_ui() -> void:
 	_build_pause_panel()
 	_build_help_panel()
 	_build_settings_panel()
+	_build_market_panel()
 
 
 func _make_card_style(border_col: Color = Color(0.14, 0.94, 1.0)) -> StyleBoxFlat:
@@ -126,18 +134,18 @@ func _build_main_panel() -> void:
 	_main_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	_main_panel.offset_left = 60
 	_main_panel.offset_right = 515
-	_main_panel.offset_top = -250
-	_main_panel.offset_bottom = 250
+	_main_panel.offset_top = -275
+	_main_panel.offset_bottom = 275
 	_main_panel.add_theme_stylebox_override("panel", _make_card_style(Color(0.14, 0.94, 1.0)))
 	add_child(_main_panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
+	vb.add_theme_constant_override("separation", 10)
 	_main_panel.add_child(vb)
 
-	vb.add_child(_make_lbl("B.O.O. CONTAINMENT BREACH  //  BUILD v0.6.5", 12, Color(1.0, 0.84, 0.14)))
+	vb.add_child(_make_lbl("B.O.O. CONTAINMENT BREACH  //  BUILD v0.7", 12, Color(1.0, 0.84, 0.14)))
 	vb.add_child(_make_lbl("POLTERRUSH", 54, Color(0.98, 0.99, 1.0)))
-	vb.add_child(_make_lbl("Possess everyday objects. Hijack security robots.\nReclaim your humanity across the skyscraper.", 15, Color(0.74, 0.82, 0.92)))
+	vb.add_child(_make_lbl("Possess everyday objects. Fuse golden combos.\nUnlock superpowers & skins in the Black Market.", 15, Color(0.74, 0.82, 0.92)))
 	_records_lbl = _make_lbl("", 13, Color(0.14, 0.96, 1.0))
 	vb.add_child(_records_lbl)
 	vb.add_child(HSeparator.new())
@@ -152,7 +160,12 @@ func _build_main_panel() -> void:
 		show_screen(Screen.NONE)
 		emit_signal("start_sector2_requested")
 	)
-	var help_btn := _make_btn("CONTROLS & 10 FORBIDDEN COMBOS")
+	var market_btn := _make_btn("B.O.O. BLACK MARKET  //  [Q] POWERS & AURA SKINS", Color(1.0, 0.86, 0.14))
+	market_btn.pressed.connect(func():
+		_return_screen = Screen.MAIN
+		show_screen(Screen.MARKET)
+	)
+	var help_btn := _make_btn("COMBO ENCYCLOPEDIA & CONTROLS")
 	help_btn.pressed.connect(func():
 		_return_screen = Screen.MAIN
 		show_screen(Screen.HELP)
@@ -167,6 +180,7 @@ func _build_main_panel() -> void:
 
 	vb.add_child(play_btn)
 	vb.add_child(s2_btn)
+	vb.add_child(market_btn)
 	vb.add_child(help_btn)
 	vb.add_child(set_btn)
 	vb.add_child(quit_btn)
@@ -204,7 +218,7 @@ func _build_briefing_panel() -> void:
 	cols.add_child(c1)
 	c1.add_child(_make_lbl("CORE CONTROLS", 17, Color(1.0, 0.84, 0.14)))
 	var ctrl_txt := _make_lbl(
-		"WASD          Move & drift\nSPACE         Jump  |  HOLD IN AIR = Ghost Flight\nRMB (HOLD)    Slow-Mo Lock -> Zip into Everyday Props\nQ (ABILITY)   NEURAL HIJACK -> 1st-Person Robot (4.2s / 8 shots / 24s CD)\nE / SHIFT     Magnet Snap 2nd prop (Forbidden Combos)\nLMB           Prop Ability / Combo / Heavy Plasma Cannon\nF / Q         Throw current prop (or Detonate Hijacked Robot)\nV / R / ESC   Camera Toggle / Instant Restart / Pause",
+		"1. POSSESS    Hold [RMB] & release on ANY prop\n2. COMBO      Look for GLOWING GOLD prop -> press [E]\n3. UNLEASH    Press [LMB] to fire your item / combo!\n\nSPACE         Jump  |  HOLD IN AIR = Ghost Flight\nC / CTRL      AIR SLAM (while airborne -> crater shockwave!)\nQ (ABILITY)   Your Black Market Superpower (Hijack / Tornado / EMP)\nF / V / R     Throw prop / 1st-3rd Camera / Instant Restart",
 		14,
 		Color(0.90, 0.94, 0.98)
 	)
@@ -326,8 +340,8 @@ func _refresh_records() -> void:
 	if _records_lbl == null:
 		return
 	var best_t := ("%.2fs" % GameManager.best_run_time) if GameManager.best_run_time > 0.0 else "--"
-	_records_lbl.text = "BEST RANK: %s   |   PB TIME: %s   |   MAX BILL: $%d   |   COMBOS: %d/10" % [
-		GameManager.best_rank_record, best_t, GameManager.best_damage_record, GameManager.discovered_combos.size()
+	_records_lbl.text = "BANK: $%d   |   RANK: %s   |   PB: %s   |   COMBOS: %d/10" % [
+		GameManager.career_bank, GameManager.best_rank_record, best_t, GameManager.discovered_combos.size()
 	]
 
 
@@ -436,7 +450,102 @@ func _build_settings_panel() -> void:
 		GameManager.save_progress()
 		show_screen(_return_screen)
 	)
+	var tut_btn := _make_btn("RESET 3-STEP COMBO TUTORIAL", Color(1.0, 0.84, 0.14))
+	tut_btn.pressed.connect(func():
+		GameManager.onboarding_completed = false
+		GameManager.save_progress()
+		tut_btn.text = "TUTORIAL ENABLED FOR NEXT RUN!"
+	)
+	vb.add_child(tut_btn)
 	vb.add_child(back)
+
+
+func _build_market_panel() -> void:
+	_market_panel = PanelContainer.new()
+	_market_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_market_panel.offset_left = -435
+	_market_panel.offset_right = 435
+	_market_panel.offset_top = -290
+	_market_panel.offset_bottom = 290
+	_market_panel.add_theme_stylebox_override("panel", _make_card_style(Color(1.0, 0.86, 0.14)))
+	add_child(_market_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	_market_panel.add_child(vb)
+
+	var h := _make_lbl("B.O.O. BLACK MARKET  //  [Q] SUPERPOWERS & AURA SKINS", 24, Color(1.0, 0.86, 0.14))
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(h)
+
+	_market_bank_lbl = _make_lbl("INSURANCE BANK: $0", 18, Color(0.14, 0.96, 1.0))
+	_market_bank_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_market_bank_lbl)
+
+	vb.add_child(_make_lbl("EQUIP OR UNLOCK [Q] SUPERPOWER:", 14, Color(0.86, 0.92, 0.98)))
+	_market_powers_box = VBoxContainer.new()
+	_market_powers_box.add_theme_constant_override("separation", 8)
+	vb.add_child(_market_powers_box)
+
+	vb.add_child(HSeparator.new())
+	vb.add_child(_make_lbl("COSMETIC SPECTRAL AURA & TRAIL SKINS:", 14, Color(0.86, 0.92, 0.98)))
+	_market_skins_box = HBoxContainer.new()
+	_market_skins_box.add_theme_constant_override("separation", 10)
+	vb.add_child(_market_skins_box)
+
+	var back := _make_btn("BACK TO MENU", Color(0.14, 0.94, 1.0), true)
+	back.pressed.connect(func(): show_screen(Screen.MAIN))
+	vb.add_child(back)
+
+
+func _refresh_market() -> void:
+	if _market_bank_lbl == null:
+		return
+	_market_bank_lbl.text = "INSURANCE BANK: $%d   (Earn $ by smashing props, glass & robots!)" % GameManager.career_bank
+
+	for ch in _market_powers_box.get_children():
+		ch.queue_free()
+	for p in GameManager.SUPERPOWERS:
+		var pid := String(p["id"])
+		var owned := GameManager.unlocked_powers.has(pid)
+		var equipped := (GameManager.equipped_power == pid)
+		var cost := int(p["cost"])
+		var label_txt := "[EQUIPPED]  %s  -  %s" % [String(p["name"]), String(p["desc"])] if equipped else (
+			"[EQUIP]  %s  -  %s" % [String(p["name"]), String(p["desc"])] if owned else
+			"[UNLOCK $%d]  %s  -  %s" % [cost, String(p["name"]), String(p["desc"])]
+		)
+		var btn := _make_btn(label_txt, p["col"], equipped)
+		btn.add_theme_font_size_override("font_size", 14)
+		btn.pressed.connect(func():
+			if GameManager.buy_or_equip_power(pid):
+				AudioFX.play_sfx("combo", 0.04, 2.0)
+				_refresh_market()
+			else:
+				AudioFX.play_sfx("shield", 0.08, -1.0)
+		)
+		_market_powers_box.add_child(btn)
+
+	for ch in _market_skins_box.get_children():
+		ch.queue_free()
+	for s in GameManager.AURA_SKINS:
+		var sid := String(s["id"])
+		var owned := GameManager.unlocked_skins.has(sid)
+		var equipped := (GameManager.equipped_skin == sid)
+		var cost := int(s["cost"])
+		var stxt := "[ACTIVE] " + String(s["name"]) if equipped else (
+			String(s["name"]) if owned else ("%s\n$%d" % [String(s["name"]), cost])
+		)
+		var sb := _make_btn(stxt, s["col"], equipped)
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sb.add_theme_font_size_override("font_size", 13)
+		sb.pressed.connect(func():
+			if GameManager.buy_or_equip_skin(sid):
+				AudioFX.play_sfx("snap", 0.04, 2.0)
+				_refresh_market()
+			else:
+				AudioFX.play_sfx("shield", 0.08, -1.0)
+		)
+		_market_skins_box.add_child(sb)
 
 
 func _refresh_gfx_buttons() -> void:

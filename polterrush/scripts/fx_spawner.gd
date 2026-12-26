@@ -178,6 +178,32 @@ static func spawn_plasma_impact(parent: Node, hit_pos: Vector3) -> void:
 	spawn_puff(parent, hit_pos, Color(1.0, 0.90, 0.45), 3, 0.48)
 
 
+static func spawn_shockwave_ring(parent: Node, center: Vector3, max_radius: float, col: Color) -> void:
+	# Public expanding 3D shockwave ring for EMP, Flashbang, Bass Yeet, Air Slam, and Tornado!
+	if parent == null:
+		return
+	_ensure_fx_cache()
+	_spawn_flash_light(parent, center + Vector3(0, 0.4, 0), col, 10.0, max_radius * 2.2, 0.32)
+	var ring := MeshInstance3D.new()
+	ring.mesh = _ring_mesh
+	var mr := StandardMaterial3D.new()
+	mr.albedo_color = Color(col.r, col.g, col.b, 0.92)
+	mr.emission_enabled = true
+	mr.emission = col
+	mr.emission_energy_multiplier = 4.8
+	mr.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mr.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = mr
+	parent.add_child(ring)
+	ring.global_position = center
+	ring.scale = Vector3(0.4, 0.25, 0.4)
+	var twr := ring.create_tween()
+	twr.set_parallel(true)
+	twr.tween_property(ring, "scale", Vector3(max_radius, 0.16, max_radius), 0.38).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	twr.tween_property(mr, "albedo_color:a", 0.0, 0.40)
+	twr.chain().tween_callback(ring.queue_free)
+
+
 static func _spawn_flash_light(parent: Node, pos: Vector3, col: Color, energy: float, radius: float, duration: float) -> void:
 	var ol := OmniLight3D.new()
 	ol.light_color = col

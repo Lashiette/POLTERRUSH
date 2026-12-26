@@ -617,27 +617,42 @@ func _spawn_props() -> void:
 		_spawn_prop("speaker", Vector3(8.4, FLOOR_3_Y + 0.6, -44.5))
 		_spawn_prop("extinguisher", Vector3(0.0, FLOOR_3_Y + 0.6, -38.2))
 
+	# Roguelike Floor Mutator Bonus Stock: Volatile Warehouse adds extra explosive pairs!
+	if GameManager.get_mutator_id() == "volatile_warehouse":
+		for vp in [
+			Vector3(-5.0, 0.6, -3.5), Vector3(5.0, 0.6, -3.5),
+			Vector3(-6.0, FLOOR_2_Y + 0.6, -24.5), Vector3(6.0, FLOOR_2_Y + 0.6, -24.5),
+			Vector3(-3.0, FLOOR_3_Y + 0.6, -44.0), Vector3(3.0, FLOOR_3_Y + 0.6, -44.0),
+		]:
+			_spawn_prop("gas_canister" if randf() < 0.6 else "microwave", vp)
 
-func _spawn_hunter(h_type: String, pos: Vector3) -> void:
+
+func _spawn_hunter(h_type: String, pos: Vector3, is_vip: bool = false) -> void:
 	var h := GhostHunter.new()
 	h.hunter_type = h_type
+	h.is_vip_golden = is_vip
 	h.position = pos
 	add_child(h)
 	enemy_count += 1
 
 
 func _spawn_hunters() -> void:
-	# Floor 1 (2 Security Bots)
-	_spawn_hunter("sweeper", Vector3(0.0, 0.1, 2.2))
-	_spawn_hunter("sniper", Vector3(-10.5, 0.1, -6.0))
+	# Subtle roguelike position jitter on non-boss robots so every run feels fresh!
+	var jx := func() -> float: return randf_range(-1.6, 1.6) if GameManager.onboarding_completed else 0.0
 
-	# Floor 2 (3 Security Bots)
-	_spawn_hunter("sweeper", Vector3(-11.0, FLOOR_2_Y + 0.1, -18.5))
-	_spawn_hunter("sweeper", Vector3(11.0, FLOOR_2_Y + 0.1, -22.0))
-	_spawn_hunter("sniper", Vector3(0.0, FLOOR_2_Y + 0.1, -28.5))
+	# Floor 1 (2 Security Bots)
+	_spawn_hunter("sweeper", Vector3(0.0 + jx.call(), 0.1, 2.2))
+	_spawn_hunter("sniper", Vector3(-10.5 + jx.call(), 0.1, -6.0))
+
+	# Floor 2 (3 Security Bots + optional VIP GOLDEN UNIT under VIP Mutator!)
+	_spawn_hunter("sweeper", Vector3(-11.0 + jx.call(), FLOOR_2_Y + 0.1, -18.5))
+	_spawn_hunter("sweeper", Vector3(11.0 + jx.call(), FLOOR_2_Y + 0.1, -22.0))
+	_spawn_hunter("sniper", Vector3(0.0 + jx.call(), FLOOR_2_Y + 0.1, -28.5))
+	if GameManager.get_mutator_id() == "vip_golden":
+		_spawn_hunter("sweeper", Vector3(0.0, FLOOR_2_Y + 0.1, -20.5), true)
 
 	# Floor 3 Penthouse: 1 Heavy Enforcer + THE SECTOR MECH MINI-BOSS
-	_spawn_hunter("sniper", Vector3(7.5, FLOOR_3_Y + 0.1, -46.5))
+	_spawn_hunter("sniper", Vector3(7.5 + jx.call(), FLOOR_3_Y + 0.1, -46.5))
 	var boss_type := "boss_shield" if sector_num == 1 else "boss_pyro"
 	_spawn_hunter(boss_type, Vector3(0.0, FLOOR_3_Y + 0.1, -42.5))
 

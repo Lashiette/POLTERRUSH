@@ -1,10 +1,16 @@
 class_name BreakableGlass
 extends StaticBody3D
 
+static var _rain_shader: Shader = null
+
 @export var pane_size: Vector3 = Vector3(4.0, 3.2, 0.14)
 @export var is_exterior_window: bool = false
 @export var accent_color: Color = Color(0.10, 0.92, 1.0)
 var _broken: bool = false
+
+
+static func clear_cache() -> void:
+	_rain_shader = null
 
 
 func _ready() -> void:
@@ -26,8 +32,10 @@ func _build_mesh() -> void:
 	bm.size = pane_size
 	mi.mesh = bm
 	if is_exterior_window:
+		if _rain_shader == null:
+			_rain_shader = load("res://shaders/rain_window.gdshader")
 		var rain_mat := ShaderMaterial.new()
-		rain_mat.shader = load("res://shaders/rain_window.gdshader")
+		rain_mat.shader = _rain_shader
 		rain_mat.set_shader_parameter("rain_color", accent_color)
 		mi.material_override = rain_mat
 	else:

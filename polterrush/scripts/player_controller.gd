@@ -16,6 +16,14 @@ var possessed_prop_type: String = ""
 var fused_prop_type: String = ""
 var active_combo: Dictionary = {}
 var prop_durability: int = 0
+var prop_max_durability: int = 1
+
+# Movement feel polish: Coyote Time, Jump Buffering & Landing Camera Dip
+var _coyote_timer: float = 0.0
+var _jump_buffer_timer: float = 0.0
+var _was_on_floor: bool = false
+var _last_fall_speed: float = 0.0
+var _land_dip: float = 0.0
 
 # === SUPERPOWER [Q]: FIRST-PERSON NEURAL ROBOT HIJACK (Balanced: 4.2s, 8 plasma cells, 24s CD) ===
 var is_hijacking_robot: bool = false
@@ -523,7 +531,17 @@ func _move_player(delta: float, unscaled_delta: float) -> void:
 		jump_vel = 10.6
 
 	is_flying = false
-	if is_on_floor():
+	if Input.is_action_just_pressed("jump"):
+		_jump_buffer_timer = 0.13
+	elif _jump_buffer_timer > 0.0:
+		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - unscaled_delta)
+
+	var on_floor := is_on_floor()
+	if on_floor:
+		if not _was_on_floor and _last_fall_speed < -7.5:
+			_land_dip = clampf(-_last_fall_speed * 0.011, 0.04, 0.22)
+			AudioFX.play_sfx("robot_step" if is_hijacking_robot else "bonk", 0.14, -10.0)
+		_coyote_timer = 0.13
 		flight_energy = minf(max_flight_energy, flight_energy + unscaled_delta * 1.9)
 		_air_jumps_left = 1 if GameManager.has_soul_part("legs") else 0
 		if is_hijacking_robot and Vector2(velocity.x, velocity.z).length() > 2.5:
@@ -531,12 +549,22 @@ func _move_player(delta: float, unscaled_delta: float) -> void:
 			if _robot_step_cd <= 0.0:
 				_robot_step_cd = 0.34
 				AudioFX.play_sfx("robot_step", 0.08, -4.0)
-		if Input.is_action_just_pressed("jump"):
-			velocity.y = jump_vel
-			AudioFX.play_sfx("robot_step" if is_hijacking_robot else "whoosh", 0.12, -3.5 if is_hijacking_robot else -6.0)
 	else:
+		_coyote_timer = maxf(0.0, _coyote_timer - unscaled_delta)
+		_last_fall_speed = minf(_last_fall_speed, velocity.y)
+	_was_on_floor = on_floor
+	if on_floor:
+		_last_fall_speed = 0.0
+
+	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
+		velocity.y = jump_vel
+		_jump_buffer_timer = 0.0
+		_coyote_timer = 0.0
+		AudioFX.play_sfx("robot_step" if is_hijacking_robot else "whoosh", 0.12, -3.5 if is_hijacking_robot else -6.0)
+	elif not on_floor:
 		if Input.is_action_just_pressed("jump") and _air_jumps_left > 0 and not is_hijacking_robot:
 			_air_jumps_left -= 1
+			_jump_buffer_timer = 0.0
 			velocity.y = jump_vel * 1.05
 			AudioFX.play_sfx("whoosh", 0.1, -3.0)
 			FxSpawner.spawn_puff(get_tree().current_scene, global_position, Color(0.15, 0.96, 1.0), 4, 0.65)
@@ -639,6 +667,8 @@ func _scan_targets() -> void:
 	var cam_pos := cam.global_position
 	var cam_fwd := -cam.global_transform.basis.z
 
+	# Performance Optimization: pre-filter by distance & dot angle FIRST, then raycast LOS ONLY on top 6 candidates!
+	var candidates: Array[Dictionary] = []
 	for node in get_tree().get_nodes_in_group("props"):
 		var prop := node as PropItem
 		if prop == null or not is_instance_valid(prop):
@@ -649,18 +679,29 @@ func _scan_targets() -> void:
 		if dist > 30.0 or dist < 0.35:
 			continue
 		var dot := cam_fwd.dot(to_prop / dist)
-		if dot <= 0.30 or not _has_los_to(prop.global_position + Vector3(0, 0.2, 0)):
+		if dot <= 0.35:
+			continue
+		var score := dot * 2.4 - (dist / 30.0) * 0.40
+		if is_slowmo_holding and prop == prev_prop:
+			score += 0.35
+		candidates.append({"prop": prop, "dist": dist, "dot": dot, "score": score})
+
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["score"]) > float(b["score"]))
+	var ray_budget := mini(candidates.size(), 8 if (is_slowmo_holding or rescue_slowmo_timer > 0.0) else 5)
+	for i in range(ray_budget):
+		var c: Dictionary = candidates[i]
+		var prop := c["prop"] as PropItem
+		var dist: float = float(c["dist"])
+		var dot: float = float(c["dot"])
+		var score: float = float(c["score"])
+		if not _has_los_to(prop.global_position + Vector3(0, 0.2, 0)):
 			continue
 		_visible_props.append(prop)
 
 		var min_cone := 0.58 if dist < 4.5 else (0.78 if is_slowmo_holding else 0.86)
-		if dot > min_cone:
-			var score := dot * 2.4 - (dist / 30.0) * 0.40
-			if is_slowmo_holding and prop == prev_prop:
-				score += 0.35
-			if score > best_prop_score:
-				best_prop_score = score
-				best_prop = prop
+		if dot > min_cone and score > best_prop_score:
+			best_prop_score = score
+			best_prop = prop
 
 		if dist < best_snap_dist and dot > (0.52 if dist < 4.5 else 0.80):
 			best_snap_dist = dist
@@ -887,6 +928,7 @@ func _set_possessed_type(new_type: String) -> void:
 	active_combo = {}
 	var data := ComboSystem.get_prop(new_type)
 	prop_durability = int(data["durability"])
+	prop_max_durability = maxi(1, prop_durability)
 	_rebuild_visuals()
 	_emit_state()
 
@@ -1028,12 +1070,26 @@ func take_enemy_hit(reason: String, knockback_dir: Vector3) -> void:
 
 	if not possessed_prop_type.is_empty():
 		var old_data := ComboSystem.get_prop(possessed_prop_type)
+		# Heavy props (Sofa, Washer, Fridge, Metal Bin, Chair) genuinely absorb hits based on durability!
+		if prop_durability > 1:
+			prop_durability -= 1
+			invuln_timer = 0.68
+			velocity = (knockback_dir + Vector3(0, 0.45, 0)).normalized() * 11.5
+			AudioFX.play_sfx("shield", 0.08, 1.5)
+			AudioFX.play_sfx("bonk", 0.10, 0.8)
+			FxSpawner.spawn_puff(get_tree().current_scene, global_position + Vector3(0, 0.9, 0), Color(1.0, 0.72, 0.16), 5, 0.75)
+			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.6, 0), "ARMOR %d/%d" % [prop_durability, prop_max_durability], Color(1.0, 0.80, 0.18), 80)
+			_trigger_impact_juice(Color(1.0, 0.56, 0.14), 0.30, 0.025)
+			_emit_state()
+			return
 		GameManager.add_damage(int(old_data["value"]), String(old_data["name"]) + " (Rozbité)")
 		AudioFX.play_sfx("glass", 0.1, 1.5)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.5, 0), "SHIELD BROKEN - ZIP [RMB]", Color(1.0, 0.35, 0.15), 84)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.5, 0), "VESSEL SHATTERED - ZIP [RMB]", Color(1.0, 0.35, 0.15), 84)
 		possessed_prop_type = ""
 		fused_prop_type = ""
 		active_combo = {}
+		prop_durability = 0
+		prop_max_durability = 1
 		invuln_timer = 0.72
 		rescue_slowmo_timer = 1.35
 		flight_energy = max_flight_energy
@@ -1180,6 +1236,10 @@ func _update_camera_juice(delta: float, unscaled_delta: float) -> void:
 	else:
 		_fps_fused_holder.rotation.y = lerpf(_fps_fused_holder.rotation.y, 0.0, clampf(unscaled_delta * 8.0, 0.0, 1.0))
 
+	if _land_dip > 0.0:
+		_land_dip = maxf(0.0, _land_dip - unscaled_delta * 1.4)
+	_head.position.y = 1.38 - _land_dip
+
 	if _screen_shake > 0.0:
 		_screen_shake = maxf(0.0, _screen_shake - unscaled_delta * 2.0)
 		_camera.h_offset = randf_range(-_screen_shake, _screen_shake) * 0.25
@@ -1283,6 +1343,8 @@ func get_hud_state() -> Dictionary:
 	return {
 		"prop": possessed_prop_type,
 		"fused": fused_prop_type,
+		"durability": prop_durability,
+		"max_durability": prop_max_durability,
 		"combo_name": String(active_combo.get("name", "")),
 		"combo_desc": String(active_combo.get("desc", "")),
 		"is_hijacking": is_hijacking_robot,

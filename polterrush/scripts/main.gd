@@ -24,6 +24,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	PropFactory.clear_cache()
+	FxSpawner.clear_cache()
+	OfficeArena.clear_cache()
+	BreakableGlass.clear_cache()
 
 
 func _process(delta: float) -> void:
@@ -182,7 +185,7 @@ func _enter_main_menu() -> void:
 
 	_arena = OfficeArena.new()
 	add_child(_arena)
-	_arena.build_sector(1)
+	_arena.build_sector(1, true) # Decorative only: zero live AI/rigidbody churn in Main Menu!
 
 	_menu_cam.current = true
 	AudioFX.set_elevator_mode(false)

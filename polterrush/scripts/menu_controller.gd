@@ -23,6 +23,8 @@ var _settings_panel: PanelContainer
 var _sens_value_lbl: Label
 var _music_value_lbl: Label
 var _sfx_value_lbl: Label
+var _records_lbl: Label
+var _encyclopedia_lbl: Label
 var _gfx_buttons: Array[Button] = []
 
 
@@ -42,6 +44,11 @@ func show_screen(screen: Screen) -> void:
 	_pause_panel.visible = (screen == Screen.PAUSE)
 	_help_panel.visible = (screen == Screen.HELP)
 	_settings_panel.visible = (screen == Screen.SETTINGS)
+
+	if screen == Screen.MAIN:
+		_refresh_records()
+	elif screen == Screen.HELP:
+		_refresh_encyclopedia()
 
 	if any_visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -128,9 +135,11 @@ func _build_main_panel() -> void:
 	vb.add_theme_constant_override("separation", 12)
 	_main_panel.add_child(vb)
 
-	vb.add_child(_make_lbl("B.O.O. CONTAINMENT BREACH  //  BUILD v0.6", 12, Color(1.0, 0.84, 0.14)))
+	vb.add_child(_make_lbl("B.O.O. CONTAINMENT BREACH  //  BUILD v0.6.5", 12, Color(1.0, 0.84, 0.14)))
 	vb.add_child(_make_lbl("POLTERRUSH", 54, Color(0.98, 0.99, 1.0)))
 	vb.add_child(_make_lbl("Possess everyday objects. Hijack security robots.\nReclaim your humanity across the skyscraper.", 15, Color(0.74, 0.82, 0.92)))
+	_records_lbl = _make_lbl("", 13, Color(0.14, 0.96, 1.0))
+	vb.add_child(_records_lbl)
 	vb.add_child(HSeparator.new())
 
 	var play_btn := _make_btn("PLAY TOWER  //  SECTOR 01 -> ELEVATOR -> SECTOR 02", Color(0.14, 0.94, 1.0), true)
@@ -303,28 +312,44 @@ func _build_help_panel() -> void:
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(h)
 
-	var info := _make_lbl(
-		"SUPERPOWER [Q] NEURAL HIJACK: Aim at a Security Robot (within 24m) and press [Q] to take 1st-person cyber-visor control for 4.2 seconds (8 plasma cells, 24s cooldown). Pulling off Forbidden Combos [E] shaves -4s off cooldown. Press [Q] or [F] to self-destruct.\n\n" +
-		"ALL 10 FORBIDDEN COMBOS (Snap 2nd prop with [E]):\n" +
-		"01. Chair + Extinguisher      = TURBO ROCKET DRIFT\n" +
-		"02. Microwave + Metal Bin     = PLASMA MICROWAVE (9m blast)\n" +
-		"03. Toaster + Fridge/Water    = 10,000V ELECTROSHOCK\n" +
-		"04. Speaker + Microwave       = SONIC PLASMA WAVE\n" +
-		"05. 4K TV + Fridge/Water      = SHORT-CIRCUIT BLAST\n" +
-		"06. Floor Lamp + Extinguisher = FLASHBANG SMOKE\n" +
-		"07. Deep Fryer + Fridge/Water = GREASE FIREBALL\n" +
-		"08. Gas Canister + Toaster    = ROCKET TORPEDO\n" +
-		"09. Blender + Metal Bin       = METAL BEYBLADE\n" +
-		"10. Washer + Metal Bin        = CENTRIFUGE CANNON",
-		14,
-		Color(0.90, 0.94, 0.98)
-	)
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vb.add_child(info)
+	_encyclopedia_lbl = _make_lbl("", 14, Color(0.90, 0.94, 0.98))
+	_encyclopedia_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_encyclopedia_lbl)
+	_refresh_encyclopedia()
 
 	var back := _make_btn("BACK", Color(0.14, 0.94, 1.0), true)
 	back.pressed.connect(func(): show_screen(_return_screen))
 	vb.add_child(back)
+
+
+func _refresh_records() -> void:
+	if _records_lbl == null:
+		return
+	var best_t := ("%.2fs" % GameManager.best_run_time) if GameManager.best_run_time > 0.0 else "--"
+	_records_lbl.text = "BEST RANK: %s   |   PB TIME: %s   |   MAX BILL: $%d   |   COMBOS: %d/10" % [
+		GameManager.best_rank_record, best_t, GameManager.best_damage_record, GameManager.discovered_combos.size()
+	]
+
+
+func _refresh_encyclopedia() -> void:
+	if _encyclopedia_lbl == null:
+		return
+	var lines: Array[String] = [
+		"SUPERPOWER [Q] NEURAL HIJACK: Aim at a Security Robot (within 24m) and press [Q] for 1st-person cyber-visor control (4.2s / 8 cells / 24s CD; Forbidden Combos shave -4s).",
+		"",
+		"FORBIDDEN COMBO ENCYCLOPEDIA (%d / %d DISCOVERED) - Snap 2nd prop with [E]:" % [GameManager.discovered_combos.size(), ComboSystem.FORBIDDEN_COMBOS.size()],
+	]
+	for idx in range(ComboSystem.FORBIDDEN_COMBOS.size()):
+		var c: Dictionary = ComboSystem.FORBIDDEN_COMBOS[idx]
+		var cid := String(c["id"])
+		var pair: Array = c["pair"]
+		var p1 := String(ComboSystem.get_prop(String(pair[0]))["short"])
+		var p2 := String(ComboSystem.get_prop(String(pair[1]))["short"])
+		if GameManager.discovered_combos.has(cid):
+			lines.append("%02d. [OK] %s + %s  =  %s" % [idx + 1, p1, p2, String(c["name"])])
+		else:
+			lines.append("%02d. [??] %s + %s  =  UNDISCOVERED COMBO" % [idx + 1, p1, p2])
+	_encyclopedia_lbl.text = "\n".join(lines)
 
 
 func _build_settings_panel() -> void:
@@ -345,7 +370,7 @@ func _build_settings_panel() -> void:
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(h)
 
-	_sens_value_lbl = _make_lbl("Mouse Sensitivity: 1.00x", 15)
+	_sens_value_lbl = _make_lbl("Mouse Sensitivity: %.2fx" % GameManager.mouse_sensitivity, 15)
 	var sens_sl := HSlider.new()
 	sens_sl.min_value = 0.4
 	sens_sl.max_value = 2.4
@@ -358,26 +383,28 @@ func _build_settings_panel() -> void:
 	vb.add_child(_sens_value_lbl)
 	vb.add_child(sens_sl)
 
-	_music_value_lbl = _make_lbl("Music Volume: 80%", 15)
+	_music_value_lbl = _make_lbl("Music Volume: %d%%" % int(round(GameManager.music_volume * 100.0)), 15)
 	var mus_sl := HSlider.new()
 	mus_sl.min_value = 0.0
 	mus_sl.max_value = 1.0
 	mus_sl.step = 0.05
-	mus_sl.value = 0.8
+	mus_sl.value = GameManager.music_volume
 	mus_sl.value_changed.connect(func(v: float):
+		GameManager.music_volume = v
 		AudioFX.set_music_volume(v)
 		_music_value_lbl.text = "Music Volume: %d%%" % int(round(v * 100.0))
 	)
 	vb.add_child(_music_value_lbl)
 	vb.add_child(mus_sl)
 
-	_sfx_value_lbl = _make_lbl("SFX Volume: 90%", 15)
+	_sfx_value_lbl = _make_lbl("SFX Volume: %d%%" % int(round(GameManager.sfx_volume * 100.0)), 15)
 	var sfx_sl := HSlider.new()
 	sfx_sl.min_value = 0.0
 	sfx_sl.max_value = 1.0
 	sfx_sl.step = 0.05
-	sfx_sl.value = 0.9
+	sfx_sl.value = GameManager.sfx_volume
 	sfx_sl.value_changed.connect(func(v: float):
+		GameManager.sfx_volume = v
 		AudioFX.set_sfx_volume(v)
 		_sfx_value_lbl.text = "SFX Volume: %d%%" % int(round(v * 100.0))
 	)
@@ -404,8 +431,11 @@ func _build_settings_panel() -> void:
 		_gfx_buttons.append(b)
 	_refresh_gfx_buttons()
 
-	var back := _make_btn("APPLY & BACK", Color(0.14, 0.94, 1.0), true)
-	back.pressed.connect(func(): show_screen(_return_screen))
+	var back := _make_btn("APPLY & SAVE", Color(0.14, 0.94, 1.0), true)
+	back.pressed.connect(func():
+		GameManager.save_progress()
+		show_screen(_return_screen)
+	)
 	vb.add_child(back)
 
 

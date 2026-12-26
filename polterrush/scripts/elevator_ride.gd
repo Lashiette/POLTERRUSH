@@ -10,6 +10,7 @@ var _floor_led_label: Label3D
 var _ui_layer: CanvasLayer
 var _ride_time: float = 0.0
 var _floor_counter: float = 25.0
+var _perk_selected: bool = false
 
 
 func _ready() -> void:
@@ -274,6 +275,9 @@ func _build_perk_ui() -> void:
 		btn.custom_minimum_size = Vector2(0, 38)
 		var pid := String(p["id"])
 		btn.pressed.connect(func():
+			if _perk_selected:
+				return
+			_perk_selected = true
 			AudioFX.play_sfx("combo", 0.0, 3.0)
 			emit_signal("perk_chosen", pid)
 		)

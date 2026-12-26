@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled;
+render_mode blend_mix, depth_draw_never, cull_disabled;
 
 uniform vec4 glass_tint : source_color = vec4(0.16, 0.46, 0.72, 0.18);
 uniform vec4 rain_color : source_color = vec4(0.45, 0.90, 1.0, 1.0);

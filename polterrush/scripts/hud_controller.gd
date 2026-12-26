@@ -572,16 +572,19 @@ func _on_player_state_changed(st: Dictionary) -> void:
 		_action_label.text = "[RMB] POSSESS PROP   |   [Q] HIJACK ROBOT   |   HOLD [SPACE] FLIGHT"
 	else:
 		var pdata := ComboSystem.get_prop(p)
+		var dur := int(st.get("durability", 1))
+		var max_dur := maxi(1, int(st.get("max_durability", 1)))
+		var pips := "  [" + "#".repeat(clampi(dur, 0, max_dur)) + ".".repeat(clampi(max_dur - dur, 0, max_dur)) + "]"
 		if not cname.is_empty():
-			_vessel_label.text = "%s  //  %s + %s" % [cname, String(pdata["short"]), String(ComboSystem.get_prop(f)["short"])]
+			_vessel_label.text = "%s  //  %s + %s%s" % [cname, String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), pips]
 			_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.14))
 			_action_label.text = String(st["combo_desc"])
 		elif not f.is_empty():
-			_vessel_label.text = "%s + %s" % [String(pdata["short"]), String(ComboSystem.get_prop(f)["short"])]
+			_vessel_label.text = "%s + %s%s" % [String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), pips]
 			_vessel_label.add_theme_color_override("font_color", Color(0.14, 0.94, 1.0))
 			_action_label.text = String(pdata["action"])
 		else:
-			_vessel_label.text = String(pdata["name"]).to_upper()
+			_vessel_label.text = String(pdata["name"]).to_upper() + pips
 			_vessel_label.add_theme_color_override("font_color", pdata["color"])
 			_action_label.text = String(pdata["action"]) + "   |   [E] FUSE   |   [F] THROW"
 
@@ -602,10 +605,14 @@ func _on_floor_cleared(summary: Dictionary) -> void:
 	_boss_box.visible = false
 	_invoice_panel.visible = true
 	_invoice_rank.text = "RANK %s  //  HUMANITY %d/5" % [String(summary["rank"]), int(summary.get("humanity_count", 2))]
-	_invoice_stats.text = "Reclaimed: %s\nTotal Time: %.2f s\nTotal Property Damage: $%d\nRobots Neutralized: %d\nMax Combo: x%d   |   Deaths: %d" % [
+	var pb_t := "  [NEW PB!]" if bool(summary.get("is_new_time_pb", false)) else ""
+	var pb_d := "  [NEW RECORD!]" if bool(summary.get("is_new_dmg_pb", false)) else ""
+	_invoice_stats.text = "Reclaimed: %s\nTotal Time: %.2f s%s\nTotal Property Damage: $%d%s\nRobots Neutralized: %d\nMax Combo: x%d   |   Deaths: %d" % [
 		String(summary.get("soul_part_name", "LEGS")),
 		float(summary["time"]),
+		pb_t,
 		int(summary["damage"]),
+		pb_d,
 		int(summary.get("enemies_killed", 0)),
 		int(summary["max_combo"]),
 		int(summary["deaths"]),

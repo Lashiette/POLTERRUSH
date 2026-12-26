@@ -40,15 +40,68 @@ var last_claimed_part_name: String = ""
 var last_claimed_ability: String = ""
 var damage_log: Array[Dictionary] = []
 
-# Live user settings
+# Persistent Career Records & Live Settings (saved to user://polterrush_save.cfg)
+const SAVE_PATH: String = "user://polterrush_save.cfg"
 var mouse_sensitivity: float = 1.0
 var graphics_quality: int = 2 # 0=Low, 1=Medium, 2=High/Ultra
+var music_volume: float = 0.8
+var sfx_volume: float = 0.92
+
+var best_run_time: float = 0.0
+var best_damage_record: int = 0
+var best_rank_record: String = "-"
+var career_runs_completed: int = 0
+var career_total_kills: int = 0
 
 const COMBO_DECAY_TIME: float = 4.5
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	load_progress()
+
+
+func load_progress() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	mouse_sensitivity = float(cfg.get_value("settings", "mouse_sensitivity", 1.0))
+	graphics_quality = int(cfg.get_value("settings", "graphics_quality", 2))
+	music_volume = float(cfg.get_value("settings", "music_volume", 0.8))
+	sfx_volume = float(cfg.get_value("settings", "sfx_volume", 0.92))
+	AudioFX.set_music_volume(music_volume)
+	AudioFX.set_sfx_volume(sfx_volume)
+
+	best_run_time = float(cfg.get_value("records", "best_run_time", 0.0))
+	best_damage_record = int(cfg.get_value("records", "best_damage_record", 0))
+	best_rank_record = String(cfg.get_value("records", "best_rank_record", "-"))
+	career_runs_completed = int(cfg.get_value("records", "career_runs_completed", 0))
+	career_total_kills = int(cfg.get_value("records", "career_total_kills", 0))
+
+	var saved_combos = cfg.get_value("encyclopedia", "combos", {})
+	if saved_combos is Dictionary:
+		for k in saved_combos.keys():
+			discovered_combos[String(k)] = String(saved_combos[k])
+
+
+func save_progress() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("settings", "mouse_sensitivity", mouse_sensitivity)
+	cfg.set_value("settings", "graphics_quality", graphics_quality)
+	cfg.set_value("settings", "music_volume", music_volume)
+	cfg.set_value("settings", "sfx_volume", sfx_volume)
+
+	cfg.set_value("records", "best_run_time", best_run_time)
+	cfg.set_value("records", "best_damage_record", best_damage_record)
+	cfg.set_value("records", "best_rank_record", best_rank_record)
+	cfg.set_value("records", "career_runs_completed", career_runs_completed)
+	cfg.set_value("records", "career_total_kills", career_total_kills)
+	cfg.set_value("encyclopedia", "combos", discovered_combos)
+	cfg.save(SAVE_PATH)
 
 
 func _process(delta: float) -> void:
@@ -72,6 +125,7 @@ func reset_tower_run() -> void:
 	max_combo = 0
 	total_kills_run = 0
 	deaths_on_floor = 0
+	unlocked_soul_parts.clear()
 	active_perks.clear()
 	best_kill_text = "Kancelársky incident"
 	best_kill_score = 0
@@ -80,6 +134,11 @@ func reset_tower_run() -> void:
 
 
 func start_sector(sector_num: int, total_enemies: int, has_boss: bool, keep_progress: bool = false) -> void:
+	if not keep_progress:
+		reset_tower_run()
+		if sector_num >= 2:
+			# Direct jump to Sector 2 grants Sector 1's Spectral Arm so progression feels authentic
+			unlocked_soul_parts.append("left_hand")
 	current_sector = sector_num
 	floor_time = 0.0
 	is_running = true
@@ -90,12 +149,11 @@ func start_sector(sector_num: int, total_enemies: int, has_boss: bool, keep_prog
 	enemies_total = total_enemies
 	enemies_remaining = total_enemies
 	boss_alive = has_boss
-	if not keep_progress and sector_num == 1:
-		reset_tower_run()
 	Engine.time_scale = 1.0
 	AudioFX.set_elevator_mode(false)
 	AudioFX.set_slowmo_intensity(0.0)
 	AudioFX.set_hype_level(0.0)
+	emit_signal("boss_status_changed", "", 0, 0)
 	emit_signal("stats_changed")
 
 
@@ -172,6 +230,7 @@ func _capture_kill_snapshot() -> void:
 func register_combo_discovery(combo_id: String, combo_name: String) -> void:
 	if not discovered_combos.has(combo_id):
 		discovered_combos[combo_id] = combo_name
+		save_progress()
 		emit_signal("combo_discovered", combo_id, combo_name)
 
 
@@ -250,6 +309,18 @@ func get_style_rank() -> String:
 	return "D"
 
 
+func _rank_order(r: String) -> int:
+	match r:
+		"S++": return 7
+		"S+": return 6
+		"S": return 5
+		"A": return 4
+		"B": return 3
+		"C": return 2
+		"D": return 1
+		_: return 0
+
+
 func _finish_tower_run() -> void:
 	if is_floor_complete:
 		return
@@ -258,6 +329,22 @@ func _finish_tower_run() -> void:
 	Engine.time_scale = 1.0
 	AudioFX.set_slowmo_intensity(0.0)
 	AudioFX.set_elevator_mode(true)
+
+	var final_rank := get_style_rank()
+	career_runs_completed += 1
+	career_total_kills += total_kills_run
+	var is_new_time_pb := false
+	var is_new_dmg_pb := false
+	if total_run_time > 1.0 and (best_run_time <= 0.0 or total_run_time < best_run_time):
+		best_run_time = total_run_time
+		is_new_time_pb = true
+	if insurance_damage > best_damage_record:
+		best_damage_record = insurance_damage
+		is_new_dmg_pb = true
+	if _rank_order(final_rank) > _rank_order(best_rank_record):
+		best_rank_record = final_rank
+	save_progress()
+
 	var summary := {
 		"time": total_run_time,
 		"damage": insurance_damage,
@@ -265,13 +352,15 @@ func _finish_tower_run() -> void:
 		"deaths": deaths_on_floor,
 		"enemies_killed": total_kills_run,
 		"enemies_total": 14,
-		"rank": get_style_rank(),
+		"rank": final_rank,
 		"best_kill": best_kill_text,
 		"snapshot": best_kill_snapshot,
 		"combos_found": discovered_combos.values(),
 		"soul_part_name": last_claimed_part_name,
 		"soul_ability": last_claimed_ability,
 		"humanity_count": unlocked_soul_parts.size(),
-		"seed": "TOWER-S1S2-v05",
+		"is_new_time_pb": is_new_time_pb,
+		"is_new_dmg_pb": is_new_dmg_pb,
+		"seed": "TOWER-S1S2-v065",
 	}
 	emit_signal("floor_cleared", summary)

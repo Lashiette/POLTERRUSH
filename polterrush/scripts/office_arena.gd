@@ -1,6 +1,11 @@
 class_name OfficeArena
 extends Node3D
 
+static var _arch_wall_shader: Shader = null
+static var _office_floor_shader: Shader = null
+static var _rain_window_shader: Shader = null
+static var _facade_shader: Shader = null
+
 var enemy_count: int = 0
 var sector_num: int = 1
 var soul_vault: SoulVault = null
@@ -10,7 +15,26 @@ const FLOOR_2_Y: float = 4.8
 const FLOOR_3_Y: float = 9.6
 
 
-func build_sector(p_sector: int = 1) -> int:
+static func clear_cache() -> void:
+	_arch_wall_shader = null
+	_office_floor_shader = null
+	_rain_window_shader = null
+	_facade_shader = null
+
+
+static func _ensure_shaders() -> void:
+	if _arch_wall_shader == null:
+		_arch_wall_shader = load("res://shaders/arch_wall.gdshader")
+	if _office_floor_shader == null:
+		_office_floor_shader = load("res://shaders/office_floor.gdshader")
+	if _rain_window_shader == null:
+		_rain_window_shader = load("res://shaders/rain_window.gdshader")
+	if _facade_shader == null:
+		_facade_shader = load("res://shaders/skyscraper_facade.gdshader")
+
+
+func build_sector(p_sector: int = 1, decorative_only: bool = false) -> int:
+	_ensure_shaders()
 	sector_num = p_sector
 	enemy_count = 0
 	_build_atrium_shell()
@@ -19,9 +43,10 @@ func build_sector(p_sector: int = 1) -> int:
 	_build_skyline_outside()
 	_build_glass_partitions()
 	_build_furniture_and_clutter()
-	_spawn_props()
-	_spawn_hunters()
-	_spawn_soul_vault_and_elevator()
+	if not decorative_only:
+		_spawn_props()
+		_spawn_hunters()
+		_spawn_soul_vault_and_elevator()
 	return enemy_count
 
 
@@ -68,7 +93,7 @@ func _add_arch_wall(size: Vector3, pos: Vector3, color: Color = Color(0.11, 0.13
 	bm.size = size
 	mi.mesh = bm
 	var wmat := ShaderMaterial.new()
-	wmat.shader = load("res://shaders/arch_wall.gdshader")
+	wmat.shader = _arch_wall_shader
 	wmat.set_shader_parameter("wall_color", color)
 	wmat.set_shader_parameter("trim_glow", _accent_col())
 	mi.material_override = wmat
@@ -91,7 +116,7 @@ func _add_tiled_slab(size: Vector3, pos: Vector3) -> StaticBody3D:
 	bm.size = size
 	mi.mesh = bm
 	var floor_mat := ShaderMaterial.new()
-	floor_mat.shader = load("res://shaders/office_floor.gdshader")
+	floor_mat.shader = _office_floor_shader
 	floor_mat.set_shader_parameter("stripe_color", _accent_col())
 	if sector_num == 2:
 		floor_mat.set_shader_parameter("tile_a", Color(0.14, 0.10, 0.11, 1.0))
@@ -167,7 +192,7 @@ func _build_atrium_shell() -> void:
 	# 3-Story RAIN-STREAKED Panoramic Night Skyscraper Windows
 	# Outer player/prop safety wall sits on Layer 64 so blasted robot corpses fly STRAIGHT THROUGH shattered glass into the night skyline!
 	var rain_mat := ShaderMaterial.new()
-	rain_mat.shader = load("res://shaders/rain_window.gdshader")
+	rain_mat.shader = _rain_window_shader
 	rain_mat.set_shader_parameter("rain_color", accent)
 
 	var bay_centers: Array[float] = [-46.0, -38.0, -30.0, -22.0, -14.0, -6.0, 2.0, 10.0]
@@ -288,12 +313,13 @@ func _build_architectural_decor_and_lights() -> void:
 	var accent := _accent_col()
 	var secondary := _secondary_col()
 
-	var probe := ReflectionProbe.new()
-	probe.size = Vector3(44.0, 20.0, 76.0)
-	probe.position = Vector3(0.0, 8.5, -18.0)
-	probe.intensity = 1.0
-	probe.enable_shadows = false
-	add_child(probe)
+	if GameManager.graphics_quality >= 1:
+		var probe := ReflectionProbe.new()
+		probe.size = Vector3(44.0, 20.0, 76.0)
+		probe.position = Vector3(0.0, 8.5, -18.0)
+		probe.intensity = 1.0
+		probe.enable_shadows = false
+		add_child(probe)
 
 	# Dramatic Neon-Noir interior light pools
 	var light_specs := [
@@ -381,7 +407,7 @@ func _add_office_poster(pos: Vector3, rot_deg: Vector3, text: String, accent: Co
 func _build_skyline_outside() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026 + sector_num * 99
-	var facade_shader: Shader = load("res://shaders/skyscraper_facade.gdshader")
+	var facade_shader: Shader = _facade_shader
 	var bldg_cols := [
 		Color(0.06, 0.08, 0.14),
 		Color(0.09, 0.11, 0.20),

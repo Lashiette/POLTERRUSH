@@ -22,6 +22,9 @@ var _aim_timer: float = 0.0
 var _shot_cooldown: float = 1.2
 var _hit_cooldown: float = 0.0
 var _hurt_invuln: float = 0.0
+var _cached_player: PlayerController = null
+var _laser_warn_stage: int = 0
+var _boss_bar_shown: bool = false
 
 
 func _ready() -> void:
@@ -175,12 +178,14 @@ func _physics_process(delta: float) -> void:
 	if _hurt_invuln > 0.0:
 		_hurt_invuln -= delta
 
-	var players := get_tree().get_nodes_in_group("player")
-	if players.is_empty():
-		move_and_slide()
-		_play_semantic_anim("idle")
-		return
-	var player := players[0] as PlayerController
+	if _cached_player == null or not is_instance_valid(_cached_player):
+		var players := get_tree().get_nodes_in_group("player")
+		if players.is_empty():
+			move_and_slide()
+			_play_semantic_anim("idle")
+			return
+		_cached_player = players[0] as PlayerController
+	var player := _cached_player
 	if player == null or player.is_dead:
 		_hide_fx()
 		_play_semantic_anim("idle")
@@ -197,11 +202,15 @@ func _physics_process(delta: float) -> void:
 		velocity.x = lerpf(velocity.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 		velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 		_hide_fx()
+		if is_boss and _boss_bar_shown:
+			_boss_bar_shown = false
+			GameManager.update_boss_bar("", 0, 0)
 		_play_semantic_anim("idle")
 		move_and_slide()
 		return
 
 	if is_boss:
+		_boss_bar_shown = true
 		GameManager.update_boss_bar(display_name, hp, max_hp)
 
 	if dist > 0.2:
@@ -274,15 +283,26 @@ func _process_sniper(player: PlayerController, flat_to: Vector3, _dist: float, d
 		var pulse := 1.0 + (_aim_timer / 1.45) * 1.8
 		_laser_mesh.scale = Vector3(pulse, start.distance_to(end), pulse)
 
+		# Audio telegraph so players can react & dodge even if sniped from behind!
+		if _aim_timer >= 0.55 and _laser_warn_stage == 0:
+			_laser_warn_stage = 1
+			AudioFX.play_sfx("hijack_beep", 0.02, -5.0)
+		elif _aim_timer >= 1.12 and _laser_warn_stage == 1:
+			_laser_warn_stage = 2
+			AudioFX.play_sfx("hijack_beep", 0.02, -1.5)
+
 		if _aim_timer >= 1.45:
 			_aim_timer = 0.0
+			_laser_warn_stage = 0
 			_shot_cooldown = 2.0
 			_laser_mesh.visible = false
-			AudioFX.play_sfx("zap", 0.12, -2.0)
+			AudioFX.play_sfx("plasma_shot", 0.10, -1.0)
 			if _has_line_of_sight(player):
 				player.take_enemy_hit("ZASAH: HEAVY ENFORCER", flat_to.normalized())
 	else:
 		_aim_timer = maxf(0.0, _aim_timer - delta * 2.0)
+		if _aim_timer < 0.2:
+			_laser_warn_stage = 0
 		_laser_mesh.visible = false
 		_play_semantic_anim("idle")
 
@@ -386,6 +406,17 @@ func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, 
 
 	FxSpawner.spawn_robot_explosion(get_tree().current_scene, global_position + Vector3(0, 1.4, 0), final_knock, is_boss)
 	AudioFX.play_sfx("boss_explode" if is_boss else "robot_explode", 0.06, 3.2 if is_boss else 2.2)
+
+	# Domino Chain-Reaction Blast: exploding robot splashes nearby bots within 4.4m (6.5m for boss)!
+	var splash_r := 6.5 if is_boss else 4.4
+	for other in get_tree().get_nodes_in_group("enemies"):
+		if other == self or not is_instance_valid(other):
+			continue
+		var odist: float = other.global_position.distance_to(global_position)
+		if odist <= splash_r and other.has_method("take_lethal_hit"):
+			var odir: Vector3 = (other.global_position - global_position).normalized() + Vector3(0, 0.55, 0)
+			other.take_lethal_hit(odir.normalized() * 24.0, "CHAIN ROBOT BLAST", 118.0, true, global_position)
+
 	var corpse := _spawn_flying_corpse(final_knock)
 	GameManager.register_kill(display_name, weapon_desc, global_position, speed_kmh, is_forbidden_combo, is_boss, corpse)
 	if is_boss:

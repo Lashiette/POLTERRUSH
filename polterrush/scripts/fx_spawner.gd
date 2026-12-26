@@ -1,17 +1,87 @@
 class_name FxSpawner
 extends RefCounted
 
+# Static resource cache: eliminates per-explosion mesh & material allocation stutters!
+static var _paper_mat: StandardMaterial3D = null
+static var _paper_mesh: BoxMesh = null
+static var _puff_mesh: SphereMesh = null
+static var _core_mesh: SphereMesh = null
+static var _ring_mesh: TorusMesh = null
+static var _smoke_mesh: SphereMesh = null
+static var _metal_mat: StandardMaterial3D = null
+static var _spark_mat: StandardMaterial3D = null
+static var _cyan_arc_mat: StandardMaterial3D = null
+
+
+static func clear_cache() -> void:
+	_paper_mat = null
+	_paper_mesh = null
+	_puff_mesh = null
+	_core_mesh = null
+	_ring_mesh = null
+	_smoke_mesh = null
+	_metal_mat = null
+	_spark_mat = null
+	_cyan_arc_mat = null
+
+
+static func _ensure_fx_cache() -> void:
+	if _paper_mat == null:
+		_paper_mat = StandardMaterial3D.new()
+		_paper_mat.albedo_color = Color(0.98, 0.98, 1.0)
+		_paper_mat.roughness = 0.85
+		_paper_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if _paper_mesh == null:
+		_paper_mesh = BoxMesh.new()
+		_paper_mesh.size = Vector3(0.24, 0.012, 0.32)
+	if _puff_mesh == null:
+		_puff_mesh = SphereMesh.new()
+		_puff_mesh.radius = 0.25
+		_puff_mesh.height = 0.5
+		_puff_mesh.radial_segments = 8
+		_puff_mesh.rings = 6
+	if _core_mesh == null:
+		_core_mesh = SphereMesh.new()
+		_core_mesh.radius = 0.5
+		_core_mesh.height = 1.0
+		_core_mesh.radial_segments = 12
+		_core_mesh.rings = 8
+	if _ring_mesh == null:
+		_ring_mesh = TorusMesh.new()
+		_ring_mesh.inner_radius = 0.72
+		_ring_mesh.outer_radius = 1.0
+		_ring_mesh.rings = 16
+	if _smoke_mesh == null:
+		_smoke_mesh = SphereMesh.new()
+		_smoke_mesh.radius = 0.38
+		_smoke_mesh.height = 0.76
+		_smoke_mesh.radial_segments = 8
+		_smoke_mesh.rings = 6
+	if _metal_mat == null:
+		_metal_mat = StandardMaterial3D.new()
+		_metal_mat.albedo_color = Color(0.15, 0.18, 0.24)
+		_metal_mat.metallic = 0.88
+		_metal_mat.roughness = 0.20
+	if _spark_mat == null:
+		_spark_mat = StandardMaterial3D.new()
+		_spark_mat.albedo_color = Color(1.0, 0.82, 0.18)
+		_spark_mat.emission_enabled = true
+		_spark_mat.emission = Color(1.0, 0.64, 0.10)
+		_spark_mat.emission_energy_multiplier = 5.2
+		_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if _cyan_arc_mat == null:
+		_cyan_arc_mat = StandardMaterial3D.new()
+		_cyan_arc_mat.albedo_color = Color(0.16, 0.95, 1.0)
+		_cyan_arc_mat.emission_enabled = true
+		_cyan_arc_mat.emission = Color(0.16, 0.95, 1.0)
+		_cyan_arc_mat.emission_energy_multiplier = 4.6
+		_cyan_arc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
 
 static func spawn_paper_burst(parent: Node, world_pos: Vector3, count: int = 16, wind_dir: Vector3 = Vector3.UP) -> void:
 	if parent == null:
 		return
-	var paper_mat := StandardMaterial3D.new()
-	paper_mat.albedo_color = Color(0.98, 0.98, 1.0)
-	paper_mat.roughness = 0.85
-	paper_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.24, 0.012, 0.32)
+	_ensure_fx_cache()
 
 	for i in range(count):
 		var sheet := RigidBody3D.new()
@@ -21,8 +91,8 @@ static func spawn_paper_burst(parent: Node, world_pos: Vector3, count: int = 16,
 		sheet.linear_damp = 1.6
 		sheet.angular_damp = 0.4
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.material_override = paper_mat
+		mi.mesh = _paper_mesh
+		mi.material_override = _paper_mat
 		sheet.add_child(mi)
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
@@ -42,15 +112,11 @@ static func spawn_paper_burst(parent: Node, world_pos: Vector3, count: int = 16,
 static func spawn_puff(parent: Node, world_pos: Vector3, color: Color, count: int = 5, max_scale: float = 0.7) -> void:
 	if parent == null:
 		return
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.25
-	mesh.height = 0.5
-	mesh.radial_segments = 8
-	mesh.rings = 6
+	_ensure_fx_cache()
 
 	for i in range(count):
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
+		mi.mesh = _puff_mesh
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(color.r, color.g, color.b, 0.85)
 		mat.emission_enabled = true
@@ -126,14 +192,10 @@ static func _spawn_flash_light(parent: Node, pos: Vector3, col: Color, energy: f
 
 
 static func _spawn_fireball_core(parent: Node, center: Vector3, max_radius: float, col_inner: Color, col_outer: Color) -> void:
+	_ensure_fx_cache()
 	# 1) Incandescent inner white-gold plasma core
 	var core := MeshInstance3D.new()
-	var sm1 := SphereMesh.new()
-	sm1.radius = 0.5
-	sm1.height = 1.0
-	sm1.radial_segments = 12
-	sm1.rings = 8
-	core.mesh = sm1
+	core.mesh = _core_mesh
 	var m1 := StandardMaterial3D.new()
 	m1.albedo_color = Color(col_inner.r, col_inner.g, col_inner.b, 0.95)
 	m1.emission_enabled = true
@@ -153,12 +215,7 @@ static func _spawn_fireball_core(parent: Node, center: Vector3, max_radius: floa
 
 	# 2) Outer fiery crimson-orange plasma fireball
 	var outer := MeshInstance3D.new()
-	var sm2 := SphereMesh.new()
-	sm2.radius = 0.5
-	sm2.height = 1.0
-	sm2.radial_segments = 14
-	sm2.rings = 10
-	outer.mesh = sm2
+	outer.mesh = _core_mesh
 	var m2 := StandardMaterial3D.new()
 	m2.albedo_color = Color(col_outer.r, col_outer.g, col_outer.b, 0.78)
 	m2.emission_enabled = true
@@ -178,11 +235,7 @@ static func _spawn_fireball_core(parent: Node, center: Vector3, max_radius: floa
 
 	# 3) Horizontal 3D Shockwave Ring!
 	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.72
-	tm.outer_radius = 1.0
-	tm.rings = 16
-	ring.mesh = tm
+	ring.mesh = _ring_mesh
 	var mr := StandardMaterial3D.new()
 	mr.albedo_color = Color(col_outer.r, col_outer.g, col_outer.b, 0.90)
 	mr.emission_enabled = true
@@ -202,14 +255,10 @@ static func _spawn_fireball_core(parent: Node, center: Vector3, max_radius: floa
 
 
 static func _spawn_smoke_billow(parent: Node, center: Vector3, count: int, max_scale: float) -> void:
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.38
-	mesh.height = 0.76
-	mesh.radial_segments = 8
-	mesh.rings = 6
+	_ensure_fx_cache()
 	for i in range(count):
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
+		mi.mesh = _smoke_mesh
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.08, 0.09, 0.12, 0.72)
 		mat.roughness = 0.95
@@ -252,26 +301,8 @@ static func spawn_robot_explosion(parent: Node, center: Vector3, launch_dir: Vec
 					_spawn_smoke_billow(parent, center + off, 4, 2.2)
 			)
 
-	var metal_mat := StandardMaterial3D.new()
-	metal_mat.albedo_color = Color(0.15, 0.18, 0.24)
-	metal_mat.metallic = 0.88
-	metal_mat.roughness = 0.20
-
-	var spark_mat := StandardMaterial3D.new()
-	spark_mat.albedo_color = Color(1.0, 0.82, 0.18)
-	spark_mat.emission_enabled = true
-	spark_mat.emission = Color(1.0, 0.64, 0.10)
-	spark_mat.emission_energy_multiplier = 5.2
-	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-
-	var cyan_arc_mat := StandardMaterial3D.new()
-	cyan_arc_mat.albedo_color = Color(0.16, 0.95, 1.0)
-	cyan_arc_mat.emission_enabled = true
-	cyan_arc_mat.emission = Color(0.16, 0.95, 1.0)
-	cyan_arc_mat.emission_energy_multiplier = 4.6
-	cyan_arc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-
-	var piece_count := 22 if is_boss else 14
+	_ensure_fx_cache()
+	var piece_count := 20 if is_boss else 12
 	var dir := launch_dir.normalized() if launch_dir.length() > 0.1 else Vector3.UP
 	for i in range(piece_count):
 		var rb := RigidBody3D.new()
@@ -282,13 +313,13 @@ static func spawn_robot_explosion(parent: Node, center: Vector3, launch_dir: Vec
 		var kind := i % 3
 		if kind == 0:
 			bm.size = Vector3(0.08, 0.08, 0.44)
-			mi.material_override = spark_mat
+			mi.material_override = _spark_mat
 		elif kind == 1:
 			bm.size = Vector3(0.07, 0.07, 0.36)
-			mi.material_override = cyan_arc_mat
+			mi.material_override = _cyan_arc_mat
 		else:
 			bm.size = Vector3(randf_range(0.22, 0.48), randf_range(0.08, 0.22), randf_range(0.22, 0.44))
-			mi.material_override = metal_mat
+			mi.material_override = _metal_mat
 		mi.mesh = bm
 		rb.add_child(mi)
 		var cs := CollisionShape3D.new()

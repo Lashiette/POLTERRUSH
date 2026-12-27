@@ -325,8 +325,8 @@ func _physics_process(delta: float) -> void:
 	var flat_to := Vector3(to_player.x, 0.0, to_player.z)
 	var dist := flat_to.length()
 
-	var aggro_range := 34.0 if is_boss else (26.0 if hunter_type == "sniper" else 23.0)
-	var vertical_range := 7.5 if is_boss else 5.4
+	var aggro_range := 48.0 if is_boss else (38.0 if hunter_type == "sniper" else 32.0)
+	var vertical_range := 10.0 if is_boss else 7.2
 	if dist >= aggro_range or dy >= vertical_range:
 		velocity.x = lerpf(velocity.x, 0.0, clampf(delta * 8.0, 0.0, 1.0))
 		velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
@@ -398,7 +398,7 @@ func _process_striker(player: PlayerController, flat_to: Vector3, dist: float, d
 		_play_semantic_anim("shoot")
 
 	# 2-Round Plasma Burst Fire!
-	if has_los and dist < 21.0:
+	if has_los and dist < 28.0:
 		if _burst_left > 0:
 			_burst_cd -= delta
 			if _burst_cd <= 0.0:
@@ -440,7 +440,7 @@ func _process_riot(player: PlayerController, flat_to: Vector3, dist: float, delt
 		velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 7.0, 0.0, 1.0))
 		_play_semantic_anim("shoot")
 
-	if has_los and dist < 19.0:
+	if has_los and dist < 26.0:
 		_shot_cooldown -= delta
 		if _shot_cooldown <= 0.0:
 			_shot_cooldown = 2.25
@@ -513,7 +513,7 @@ func _process_shield_boss(player: PlayerController, flat_to: Vector3, dist: floa
 		velocity.z = lerpf(velocity.z, 0.0, clampf(delta * 7.0, 0.0, 1.0))
 		_play_semantic_anim("shoot")
 
-	if has_los and dist < 28.0:
+	if has_los and dist < 40.0:
 		_shot_cooldown -= delta
 		if _shot_cooldown <= 0.0:
 			_shot_cooldown = 1.45 if _boss_phase2 else 2.05
@@ -557,7 +557,7 @@ func _process_pyro_boss(player: PlayerController, flat_to: Vector3, dist: float,
 			AudioFX.play_sfx("hiss", 0.1, 1.5)
 			player.take_enemy_hit("ZASAH: PYRO MECH FLAMETHROWER", flat_to.normalized())
 
-	if has_los and dist < 30.0:
+	if has_los and dist < 42.0:
 		_shot_cooldown -= delta
 		if _shot_cooldown <= 0.0:
 			_shot_cooldown = 1.35 if _boss_phase2 else 1.95
@@ -703,7 +703,7 @@ func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, 
 	var final_knock := knock_vel
 	var is_finale := is_boss or (GameManager.enemies_remaining <= 1)
 	if is_finale:
-		var best_glass := _find_nearest_glass(24.0)
+		var best_glass := _find_nearest_glass(34.0)
 		if best_glass != null:
 			var to_g := (best_glass.global_position - global_position).normalized()
 			final_knock = (to_g * 0.85 + Vector3(0, 0.22, 0)).normalized() * 36.0
@@ -741,7 +741,7 @@ func _find_nearest_glass(max_dist: float) -> Node3D:
 		if is_instance_valid(g) and g is Node3D:
 			var gn := g as Node3D
 			var d := global_position.distance_to(gn.global_position)
-			if d < best_d and absf(gn.global_position.y - global_position.y) < 4.5:
+			if d < best_d and absf(gn.global_position.y - global_position.y) < 6.2:
 				best_d = d
 				best = gn
 	return best

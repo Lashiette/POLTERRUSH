@@ -177,7 +177,7 @@ func _build_rig() -> void:
 	_camera = Camera3D.new()
 	_camera.fov = BASE_FOV
 	_camera.near = 0.06
-	_camera.far = 360.0
+	_camera.far = 480.0
 	_camera.current = true
 	_head.add_child(_camera)
 
@@ -229,7 +229,7 @@ func _build_rig() -> void:
 	_tp_camera = Camera3D.new()
 	_tp_camera.fov = 86.0
 	_tp_camera.near = 0.1
-	_tp_camera.far = 360.0
+	_tp_camera.far = 480.0
 	_spring_arm.add_child(_tp_camera)
 
 	_tp_body_holder = Node3D.new()
@@ -1902,7 +1902,7 @@ func get_minimap_data() -> Dictionary:
 	elif not active_combo.is_empty():
 		partner_hint = "ARMED! PRESS [LMB]"
 
-	var ftag := "F3" if global_position.y >= 9.6 else ("F2" if global_position.y >= 4.2 else "F1")
+	var ftag := "F3" if global_position.y >= 12.6 else ("F2" if global_position.y >= 5.6 else "F1")
 	return {
 		"player_pos": global_position,
 		"player_yaw": _yaw,

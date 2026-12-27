@@ -35,11 +35,11 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if _in_menu and _menu_cam != null:
 		_menu_cam_angle += delta * 0.14
-		var cam_x := sin(_menu_cam_angle) * 9.5
-		var cam_y := 5.4 + sin(_menu_cam_angle * 1.4) * 1.8
-		var cam_z := 2.0 + cos(_menu_cam_angle * 0.7) * 6.0
+		var cam_x := sin(_menu_cam_angle) * 14.0
+		var cam_y := 7.4 + sin(_menu_cam_angle * 1.4) * 2.4
+		var cam_z := 6.0 + cos(_menu_cam_angle * 0.7) * 8.0
 		_menu_cam.global_position = Vector3(cam_x, cam_y, cam_z)
-		_menu_cam.look_at(Vector3(0.0, 10.8, -45.0), Vector3.UP)
+		_menu_cam.look_at(Vector3(0.0, 13.5, -68.0), Vector3.UP)
 
 
 func _input(event: InputEvent) -> void:
@@ -51,7 +51,7 @@ func _input(event: InputEvent) -> void:
 			_hud.close_ingame_shop()
 		elif not get_tree().paused:
 			var near_term := (_arena != null and _arena.market_terminal != null and _arena.market_terminal.is_player_near())
-			var in_lobby := _player.global_position.z >= 11.0
+			var in_lobby := _player.global_position.z >= 18.0
 			if near_term or in_lobby:
 				_hud.open_ingame_shop()
 			else:
@@ -97,8 +97,8 @@ func _setup_environment() -> void:
 	env.glow_hdr_threshold = 1.15
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.07, 0.09, 0.18)
-	env.fog_density = 0.0022
-	env.volumetric_fog_density = 0.009
+	env.fog_density = 0.0014
+	env.volumetric_fog_density = 0.006
 	env.volumetric_fog_albedo = Color(0.24, 0.48, 0.72)
 	env.volumetric_fog_emission = Color(0.03, 0.12, 0.22)
 	env.volumetric_fog_emission_energy = 0.08
@@ -159,7 +159,7 @@ func _apply_graphics_quality(level: int) -> void:
 func _setup_menu_camera() -> void:
 	_menu_cam = Camera3D.new()
 	_menu_cam.fov = 72.0
-	_menu_cam.far = 360.0
+	_menu_cam.far = 480.0
 	add_child(_menu_cam)
 
 
@@ -281,7 +281,7 @@ func _start_sector(sector_num: int, keep_progress: bool) -> void:
 	var enemy_count := _arena.build_sector(sector_num)
 
 	_player = PlayerController.new()
-	_player.position = Vector3(0.0, 0.4, 30.0)
+	_player.position = Vector3(0.0, 0.4, 44.0)
 	add_child(_player)
 
 	_hud = HudController.new()

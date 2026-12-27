@@ -74,11 +74,11 @@ func _input(event: InputEvent) -> void:
 func _setup_environment() -> void:
 	# Neon-Noir Cyberpunk Night Skyscraper Atmosphere!
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.02, 0.03, 0.09)
-	sky_mat.sky_horizon_color = Color(0.24, 0.07, 0.32)
-	sky_mat.ground_bottom_color = Color(0.02, 0.02, 0.05)
-	sky_mat.ground_horizon_color = Color(0.14, 0.06, 0.22)
-	sky_mat.sun_angle_max = 12.0
+	sky_mat.sky_top_color = Color(0.01, 0.015, 0.045)
+	sky_mat.sky_horizon_color = Color(0.08, 0.05, 0.16)
+	sky_mat.ground_bottom_color = Color(0.01, 0.01, 0.03)
+	sky_mat.ground_horizon_color = Color(0.06, 0.04, 0.12)
+	sky_mat.sun_angle_max = 10.0
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -87,21 +87,21 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.18, 0.24, 0.38)
-	env.ambient_light_energy = 0.44
+	env.ambient_light_color = Color(0.16, 0.22, 0.34)
+	env.ambient_light_energy = 0.38
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.15
+	env.tonemap_exposure = 1.08
 	env.glow_enabled = true
-	env.glow_intensity = 0.95
-	env.glow_bloom = 0.32
-	env.glow_hdr_threshold = 0.90
+	env.glow_intensity = 0.52
+	env.glow_bloom = 0.14
+	env.glow_hdr_threshold = 1.15
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.12, 0.14, 0.26)
-	env.fog_density = 0.0028
-	env.volumetric_fog_density = 0.011
-	env.volumetric_fog_albedo = Color(0.28, 0.54, 0.78)
-	env.volumetric_fog_emission = Color(0.05, 0.20, 0.34)
-	env.volumetric_fog_emission_energy = 0.14
+	env.fog_light_color = Color(0.07, 0.09, 0.18)
+	env.fog_density = 0.0022
+	env.volumetric_fog_density = 0.009
+	env.volumetric_fog_albedo = Color(0.24, 0.48, 0.72)
+	env.volumetric_fog_emission = Color(0.03, 0.12, 0.22)
+	env.volumetric_fog_emission_energy = 0.08
 
 	_world_env = WorldEnvironment.new()
 	_world_env.environment = env

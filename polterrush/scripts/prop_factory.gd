@@ -267,8 +267,78 @@ static func build_ghost_orb() -> Node3D:
 	return root
 
 
+static func _get_relative_basis(node: Node3D, ancestor: Node) -> Basis:
+	var b := Basis.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			b = (cur as Node3D).transform.basis * b
+		cur = cur.get_parent()
+	return b.orthonormalized()
+
+
+static func pose_human_skeleton(root_node: Node, style: String = "relaxed") -> void:
+	# Eliminates Suit.glb's static T-pose using exact relative-basis + child-bone vector alignment!
+	# Works identically before AND after entering the SceneTree (even on Blender Z-up armatures)!
+	var skel: Skeleton3D = null
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var c: Node = stack.pop_back()
+		if c is Skeleton3D:
+			skel = c as Skeleton3D
+			break
+		for ch in c.get_children():
+			stack.append(ch)
+	if skel == null:
+		return
+
+	skel.reset_bone_poses()
+	var skel_inv := _get_relative_basis(skel, root_node).inverse()
+
+	# Directions in root_node Y-up space (+Y=Up, -Y=Down, +Z=Front, +X=Left, -X=Right)
+	if style == "shocked":
+		_aim_bone_dir(skel, "UpperArm.L", "LowerArm.L", skel_inv * Vector3(0.32, -0.58, 0.74))
+		_aim_bone_dir(skel, "LowerArm.L", "Hand.L",     skel_inv * Vector3(0.18,  0.32, 0.93))
+		_aim_bone_dir(skel, "UpperArm.R", "LowerArm.R", skel_inv * Vector3(-0.32, -0.58, 0.74))
+		_aim_bone_dir(skel, "LowerArm.R", "Hand.R",     skel_inv * Vector3(-0.18,  0.32, 0.93))
+	elif style == "tired_desk":
+		_aim_bone_dir(skel, "UpperArm.L", "LowerArm.L", skel_inv * Vector3(0.16, -0.94, 0.28))
+		_aim_bone_dir(skel, "LowerArm.L", "Hand.L",     skel_inv * Vector3(0.06, -0.48, 0.86))
+		_aim_bone_dir(skel, "UpperArm.R", "LowerArm.R", skel_inv * Vector3(-0.16, -0.94, 0.28))
+		_aim_bone_dir(skel, "LowerArm.R", "Hand.R",     skel_inv * Vector3(-0.06, -0.48, 0.86))
+	else:
+		# Clean heroic relaxed standing pose (arms resting naturally down along sides!)
+		_aim_bone_dir(skel, "UpperArm.L", "LowerArm.L", skel_inv * Vector3(0.16, -0.98, 0.04))
+		_aim_bone_dir(skel, "LowerArm.L", "Hand.L",     skel_inv * Vector3(0.08, -0.96, 0.24))
+		_aim_bone_dir(skel, "UpperArm.R", "LowerArm.R", skel_inv * Vector3(-0.16, -0.98, 0.04))
+		_aim_bone_dir(skel, "LowerArm.R", "Hand.R",     skel_inv * Vector3(-0.08, -0.96, 0.24))
+
+
+static func _aim_bone_dir(skel: Skeleton3D, bone_name: String, child_name: String, target_skel_dir: Vector3) -> void:
+	var idx := skel.find_bone(bone_name)
+	var cidx := skel.find_bone(child_name)
+	if idx < 0 or cidx < 0:
+		return
+	var parent_idx := skel.get_bone_parent(idx)
+	var parent_g_rot := Quaternion.IDENTITY
+	if parent_idx >= 0:
+		parent_g_rot = skel.get_bone_global_pose(parent_idx).basis.orthonormalized().get_rotation_quaternion()
+	var cur_g_pose := skel.get_bone_global_pose(idx)
+	var child_g_pose := skel.get_bone_global_pose(cidx)
+	var cur_dir := (child_g_pose.origin - cur_g_pose.origin).normalized()
+	if cur_dir.length_squared() < 0.0001:
+		return
+	var want_dir := target_skel_dir.normalized()
+	var delta := Quaternion(cur_dir, want_dir)
+	var cur_g_rot := cur_g_pose.basis.orthonormalized().get_rotation_quaternion()
+	var desired_g_rot := delta * cur_g_rot
+	var local_q := parent_g_rot.inverse() * desired_g_rot
+	skel.set_bone_pose_rotation(idx, local_q.normalized())
+	skel.force_update_all_bone_transforms()
+
+
 static func build_humanity_hologram(has_arm: bool, has_legs: bool) -> Node3D:
-	# REAL 1.85m Adult Humanoid Silhouette (Quaternius Suit.glb) in Hologram Scanline Shader!
+	# REAL 1.85m Adult Humanoid Silhouette (Quaternius Suit.glb) in Natural Relaxed Standing Pose!
 	var root := Node3D.new()
 	var ps := _load_packed("res://assets/models/robots/Suit.glb")
 	if ps == null:
@@ -276,8 +346,13 @@ static func build_humanity_hologram(has_arm: bool, has_legs: bool) -> Node3D:
 
 	var inst := ps.instantiate() as Node3D
 	root.add_child(inst)
+	# Apply pose once inst + all Skeleton3D children are fully ready in SceneTree!
+	inst.ready.connect(func() -> void:
+		pose_human_skeleton(inst, "relaxed")
+	, CONNECT_ONE_SHOT)
+	pose_human_skeleton(inst, "relaxed")
 
-	var mat_missing := make_hologram_material(Color(1.0, 0.16, 0.22), 0.32)
+	var mat_missing := make_hologram_material(Color(1.0, 0.16, 0.22), 0.36)
 	var mat_claimed := make_hologram_material(Color(0.14, 0.96, 1.0), 0.95)
 
 	var stack: Array[Node] = [inst]
@@ -449,23 +524,19 @@ static func build_hunter_visual(hunter_type: String) -> Node3D:
 		threat_light.position = Vector3(0.0, visor_y, -0.55)
 		root.add_child(threat_light)
 
-		# Boss-specific glowing hardware (UV Energy Shield / Explosive Pyro Reactor)
+		# Boss-specific glowing hardware (Sleek Holographic UV Energy Shield / Explosive Pyro Reactor)
 		if hunter_type == "boss_shield":
 			var shield := MeshInstance3D.new()
 			shield.name = "UVShieldMesh"
 			var sm := BoxMesh.new()
-			sm.size = Vector3(3.2, 3.1, 0.16)
+			sm.size = Vector3(2.8, 2.7, 0.08)
 			shield.mesh = sm
-			var sh_mat := StandardMaterial3D.new()
-			sh_mat.albedo_color = Color(1.0, 0.36, 0.05, 0.38)
-			sh_mat.emission_enabled = true
-			sh_mat.emission = Color(1.0, 0.38, 0.04)
-			sh_mat.emission_energy_multiplier = 2.8
-			sh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			sh_mat.roughness = 0.06
-			shield.material_override = sh_mat
+			shield.material_override = make_hologram_material(Color(1.0, 0.42, 0.08), 0.24)
 			shield.position = Vector3(0.0, 1.75, -1.65)
 			root.add_child(shield)
+			var rail_mat := make_toon_material(Color(0.10, 0.12, 0.16), 0.65, 0.25, Color(1.0, 0.42, 0.08), 0.45, 0.0)
+			for ry in [-1.36, 1.36]:
+				_add_box(shield, Vector3(2.86, 0.10, 0.16), Vector3(0.0, ry, 0.0), rail_mat)
 		elif hunter_type == "boss_pyro":
 			var tank_mat := make_toon_material(Color(1.0, 0.22, 0.04), 0.3, 0.25, Color(1.0, 0.28, 0.05), 2.8, 0.022)
 			_add_cyl(root, 0.48, 1.55, Vector3(0.0, 2.05, 0.95), tank_mat)

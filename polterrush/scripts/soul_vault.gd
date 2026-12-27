@@ -78,40 +78,33 @@ func _build_visual() -> void:
 	tube.position = Vector3(0, 1.75, 0)
 	add_child(tube)
 
-	# Red Boss-Lock Forcefield around Vault (vanishes when Mini-Boss falls!)
+	# Red Holographic Boss-Lock Forcefield around Vault (vanishes when Mini-Boss falls!)
 	_lock_barrier = MeshInstance3D.new()
 	var lbm := SphereMesh.new()
-	lbm.radius = 2.15
-	lbm.height = 4.3
+	lbm.radius = 2.05
+	lbm.height = 4.1
 	_lock_barrier.mesh = lbm
-	var lbmat := StandardMaterial3D.new()
-	lbmat.albedo_color = Color(1.0, 0.14, 0.14, 0.26)
-	lbmat.emission_enabled = true
-	lbmat.emission = Color(1.0, 0.14, 0.10)
-	lbmat.emission_energy_multiplier = 2.4
-	lbmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lbmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_lock_barrier.material_override = lbmat
+	_lock_barrier.material_override = PropFactory.make_hologram_material(Color(1.0, 0.18, 0.14), 0.24)
 	_lock_barrier.position = Vector3(0, 1.8, 0)
 	_lock_barrier.visible = _locked
 	add_child(_lock_barrier)
 
-	# Towering Vertical Light Beacon (visible from Floor 1!)
+	# Silky Fresnel Volumetric Golden Light Beacon (visible across the entire tower, zero hard cylinder edges!)
 	var beacon := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
-	bm.top_radius = 0.55
-	bm.bottom_radius = 0.95
-	bm.height = 14.0
+	bm.top_radius = 0.45
+	bm.bottom_radius = 1.95
+	bm.height = 10.2
+	bm.radial_segments = 24
+	bm.cap_top = false
+	bm.cap_bottom = false
 	beacon.mesh = bm
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(1.0, 0.88, 0.25, 0.18)
-	bmat.emission_enabled = true
-	bmat.emission = Color(1.0, 0.85, 0.20)
-	bmat.emission_energy_multiplier = 2.8
-	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var bmat := ShaderMaterial.new()
+	bmat.shader = load("res://shaders/godray.gdshader")
+	bmat.set_shader_parameter("beam_color", Color(1.0, 0.86, 0.28))
+	bmat.set_shader_parameter("intensity", 0.22)
 	beacon.material_override = bmat
-	beacon.position = Vector3(0, 7.0, 0)
+	beacon.position = Vector3(0, 5.1, 0)
 	add_child(beacon)
 
 	_outer_ring = MeshInstance3D.new()

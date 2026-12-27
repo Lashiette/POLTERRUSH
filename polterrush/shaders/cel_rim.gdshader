@@ -21,16 +21,17 @@ void fragment() {
 }
 
 void light() {
-	// Crisp Hi-Fi Rush stylized 2-band cel shading with cool violet-blue shadow tint
+	// Sleek stylized Neon-Noir shading with cool midnight shadows & silky soft specular (no flat cartoon ovals!)
 	float ndotl = dot(NORMAL, LIGHT);
-	float lit_band = smoothstep(-0.04, 0.08, ndotl * ATTENUATION);
+	float lit_band = smoothstep(-0.18, 0.32, ndotl * ATTENUATION);
 	vec3 diffuse_col = mix(ALBEDO * shadow_tint.rgb, ALBEDO, lit_band);
 	DIFFUSE_LIGHT += diffuse_col * LIGHT_COLOR / PI;
 
-	// Sharp anime/comic specular highlight pop
+	// Smooth stylized Blinn-Phong specular highlight (clean on both props and architecture)
 	vec3 half_vec = normalize(LIGHT + VIEW);
 	float ndoth = max(dot(NORMAL, half_vec), 0.0);
-	float spec_power = mix(64.0, 12.0, roughness_val);
-	float spec = step(0.86, pow(ndoth, spec_power)) * (1.0 - roughness_val * 0.75) * lit_band;
-	SPECULAR_LIGHT += LIGHT_COLOR * spec * (0.45 + metallic_val * 0.65);
+	float spec_power = mix(96.0, 14.0, roughness_val);
+	float raw_spec = pow(ndoth, spec_power);
+	float spec = raw_spec * (1.0 - roughness_val * 0.78) * lit_band;
+	SPECULAR_LIGHT += LIGHT_COLOR * spec * (0.28 + metallic_val * 0.55);
 }

@@ -8,6 +8,9 @@ var _hologram_pivot: Node3D
 var _city_towers: Array[MeshInstance3D] = []
 var _floor_led_label: Label3D
 var _ui_layer: CanvasLayer
+var _top_lbl: Label
+var _shop_panel: PanelContainer
+var _shop_box: VBoxContainer
 var _ride_time: float = 0.0
 var _floor_counter: float = 25.0
 var _perk_selected: bool = false
@@ -185,18 +188,52 @@ func _build_perk_ui() -> void:
 	_ui_layer.layer = 20
 	add_child(_ui_layer)
 
-	var top_lbl := Label.new()
-	top_lbl.text = "PENTHOUSE ELEVATOR  //  SELECT SYSTEM UPGRADE  (DAMAGE BILL: $%d)" % GameManager.insurance_damage
-	top_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	top_lbl.offset_left = -460
-	top_lbl.offset_right = 460
-	top_lbl.offset_top = 24
-	top_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top_lbl.add_theme_font_size_override("font_size", 20)
-	top_lbl.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
-	top_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07))
-	top_lbl.add_theme_constant_override("outline_size", 4)
-	_ui_layer.add_child(top_lbl)
+	_top_lbl = Label.new()
+	_top_lbl.text = "PENTHOUSE ELEVATOR  //  SELECT FREE UPGRADE  (BANK: $%d)" % GameManager.career_bank
+	_top_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_top_lbl.offset_left = -460
+	_top_lbl.offset_right = 460
+	_top_lbl.offset_top = 24
+	_top_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_top_lbl.add_theme_font_size_override("font_size", 20)
+	_top_lbl.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	_top_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07))
+	_top_lbl.add_theme_constant_override("outline_size", 4)
+	_ui_layer.add_child(_top_lbl)
+
+	# In-Elevator Black Market Quick-Buy Toggle!
+	var shop_btn := Button.new()
+	shop_btn.text = "BLACK MARKET ($%d)" % GameManager.career_bank
+	shop_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	shop_btn.offset_left = -245
+	shop_btn.offset_right = -24
+	shop_btn.offset_top = 18
+	shop_btn.offset_bottom = 58
+	shop_btn.pressed.connect(func():
+		_shop_panel.visible = not _shop_panel.visible
+		if _shop_panel.visible:
+			_refresh_elevator_shop(shop_btn)
+	)
+	_ui_layer.add_child(shop_btn)
+
+	_shop_panel = PanelContainer.new()
+	_shop_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_shop_panel.offset_left = -360
+	_shop_panel.offset_right = 360
+	_shop_panel.offset_top = -175
+	_shop_panel.offset_bottom = 145
+	_shop_panel.visible = false
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = Color(0.04, 0.06, 0.10, 0.96)
+	ssb.border_color = Color(1.0, 0.86, 0.14)
+	ssb.border_width_top = 3
+	ssb.set_corner_radius_all(5)
+	ssb.set_content_margin_all(16)
+	_shop_panel.add_theme_stylebox_override("panel", ssb)
+	_ui_layer.add_child(_shop_panel)
+	_shop_box = VBoxContainer.new()
+	_shop_box.add_theme_constant_override("separation", 8)
+	_shop_panel.add_child(_shop_box)
 
 	var hbox := HBoxContainer.new()
 	hbox.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -260,3 +297,40 @@ func _build_perk_ui() -> void:
 			emit_signal("perk_chosen", pid)
 		)
 		vb.add_child(btn)
+
+
+func _refresh_elevator_shop(shop_btn: Button) -> void:
+	shop_btn.text = "BLACK MARKET ($%d)" % GameManager.career_bank
+	_top_lbl.text = "PENTHOUSE ELEVATOR  //  SELECT FREE UPGRADE  (BANK: $%d)" % GameManager.career_bank
+	for ch in _shop_box.get_children():
+		ch.queue_free()
+
+	var hdr := Label.new()
+	hdr.text = "IN-ELEVATOR BLACK MARKET  //  BANK: $%d" % GameManager.career_bank
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 18)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.14))
+	_shop_box.add_child(hdr)
+
+	for p in GameManager.SUPERPOWERS:
+		var pid := String(p["id"])
+		var owned := GameManager.unlocked_powers.has(pid)
+		var eq := (GameManager.equipped_power == pid)
+		var cost := int(p["cost"])
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 38)
+		b.text = ("[EQUIPPED] " + String(p["name"])) if eq else (("[EQUIP] " + String(p["name"])) if owned else ("[BUY $%d] %s" % [cost, String(p["name"])]))
+		b.pressed.connect(func():
+			if GameManager.buy_or_equip_power(pid):
+				AudioFX.play_sfx("combo", 0.04, 2.0)
+				_refresh_elevator_shop(shop_btn)
+			else:
+				AudioFX.play_sfx("shield", 0.08, -1.0)
+		)
+		_shop_box.add_child(b)
+
+	var close_b := Button.new()
+	close_b.text = "CLOSE SHOP"
+	close_b.custom_minimum_size = Vector2(0, 34)
+	close_b.pressed.connect(func(): _shop_panel.visible = false)
+	_shop_box.add_child(close_b)

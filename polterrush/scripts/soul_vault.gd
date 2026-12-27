@@ -202,9 +202,13 @@ func claim_vault() -> void:
 
 	var root := get_tree().current_scene
 	if root != null:
-		FxSpawner.spawn_puff(root, global_position + Vector3(0, 1.8, 0), Color(1.0, 0.88, 0.22), 16, 1.9)
-		FxSpawner.spawn_puff(root, global_position + Vector3(0, 1.8, 0), Color(0.15, 0.96, 1.0), 14, 1.6)
-		ComicPopup.spawn(root, global_position + Vector3(0, 2.9, 0), "%s ZISKANA" % part_name, Color(1.0, 0.92, 0.22), 112)
+		# Dramatic Triple-Ring Body-Part Reclamation Burst!
+		FxSpawner.spawn_shockwave_ring(root, global_position + Vector3(0, 0.8, 0), 14.0, Color(1.0, 0.86, 0.14))
+		FxSpawner.spawn_shockwave_ring(root, global_position + Vector3(0, 2.2, 0), 11.0, Color(0.14, 0.96, 1.0))
+		FxSpawner.spawn_shockwave_ring(root, global_position + Vector3(0, 3.6, 0), 8.5, Color(1.0, 1.0, 1.0))
+		FxSpawner.spawn_puff(root, global_position + Vector3(0, 1.8, 0), Color(1.0, 0.88, 0.22), 18, 2.2)
+		FxSpawner.spawn_puff(root, global_position + Vector3(0, 1.8, 0), Color(0.15, 0.96, 1.0), 16, 1.9)
+		ComicPopup.spawn(root, global_position + Vector3(0, 3.1, 0), "RECLAIMED: %s" % part_name, Color(1.0, 0.92, 0.22), 120)
 
 	GameManager.claim_soul_part(part_id, part_name, ability_desc, global_position)
 	queue_free()

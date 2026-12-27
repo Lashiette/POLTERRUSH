@@ -2,6 +2,7 @@ class_name MenuController
 extends CanvasLayer
 
 signal start_game_requested
+signal replay_intro_requested
 signal start_sector2_requested
 signal resume_game_requested
 signal restart_game_requested
@@ -143,29 +144,34 @@ func _build_main_panel() -> void:
 	vb.add_theme_constant_override("separation", 10)
 	_main_panel.add_child(vb)
 
-	vb.add_child(_make_lbl("B.O.O. CONTAINMENT BREACH  //  BUILD v0.7", 12, Color(1.0, 0.84, 0.14)))
+	vb.add_child(_make_lbl("B.O.O. DEBT RECOVERY  //  BUILD v0.8", 12, Color(1.0, 0.84, 0.14)))
 	vb.add_child(_make_lbl("POLTERRUSH", 54, Color(0.98, 0.99, 1.0)))
-	vb.add_child(_make_lbl("Possess everyday objects. Fuse golden combos.\nUnlock superpowers & skins in the Black Market.", 15, Color(0.74, 0.82, 0.92)))
+	vb.add_child(_make_lbl("They took your body for a $1,000,000 debt.\nWreck their skyscraper. Reclaim yourself.", 15, Color(0.74, 0.82, 0.92)))
 	_records_lbl = _make_lbl("", 13, Color(0.14, 0.96, 1.0))
 	vb.add_child(_records_lbl)
 	vb.add_child(HSeparator.new())
 
-	var play_btn := _make_btn("PLAY TOWER  //  SECTOR 01 -> ELEVATOR -> SECTOR 02", Color(0.14, 0.94, 1.0), true)
+	var play_btn := _make_btn("PLAY TOWER  //  THE DEBT BREACH", Color(0.14, 0.94, 1.0), true)
 	play_btn.pressed.connect(func():
 		_return_screen = Screen.MAIN
 		show_screen(Screen.BRIEFING)
 	)
-	var s2_btn := _make_btn("JUMP TO SECTOR 02  //  NEON KITCHEN", Color(1.0, 0.44, 0.10))
+	var s2_btn := _make_btn("JUMP TO SECTOR 02  //  CULINARY TOWER", Color(1.0, 0.44, 0.10))
 	s2_btn.pressed.connect(func():
 		show_screen(Screen.NONE)
 		emit_signal("start_sector2_requested")
 	)
-	var market_btn := _make_btn("B.O.O. BLACK MARKET  //  [Q] POWERS & AURA SKINS", Color(1.0, 0.86, 0.14))
+	var intro_btn := _make_btn("WATCH STORY INTRO  //  ORIGIN LORE", Color(1.0, 0.86, 0.14))
+	intro_btn.pressed.connect(func():
+		show_screen(Screen.NONE)
+		emit_signal("replay_intro_requested")
+	)
+	var market_btn := _make_btn("BLACK MARKET  (ALSO IN-GAME AT [B] TERMINALS)")
 	market_btn.pressed.connect(func():
 		_return_screen = Screen.MAIN
 		show_screen(Screen.MARKET)
 	)
-	var help_btn := _make_btn("COMBO ENCYCLOPEDIA & CONTROLS")
+	var help_btn := _make_btn("COMBO ENCYCLOPEDIA  (10 RECIPES)")
 	help_btn.pressed.connect(func():
 		_return_screen = Screen.MAIN
 		show_screen(Screen.HELP)
@@ -180,6 +186,7 @@ func _build_main_panel() -> void:
 
 	vb.add_child(play_btn)
 	vb.add_child(s2_btn)
+	vb.add_child(intro_btn)
 	vb.add_child(market_btn)
 	vb.add_child(help_btn)
 	vb.add_child(set_btn)
@@ -187,12 +194,13 @@ func _build_main_panel() -> void:
 
 
 func _build_briefing_panel() -> void:
+	# ULTRA-SHORT, ZERO-CLUTTER 4-LINE QUICK START!
 	_briefing_panel = PanelContainer.new()
 	_briefing_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_briefing_panel.offset_left = -435
-	_briefing_panel.offset_right = 435
-	_briefing_panel.offset_top = -275
-	_briefing_panel.offset_bottom = 275
+	_briefing_panel.offset_left = -350
+	_briefing_panel.offset_right = 350
+	_briefing_panel.offset_top = -205
+	_briefing_panel.offset_bottom = 205
 	_briefing_panel.add_theme_stylebox_override("panel", _make_card_style(Color(1.0, 0.84, 0.14)))
 	add_child(_briefing_panel)
 
@@ -200,43 +208,25 @@ func _build_briefing_panel() -> void:
 	vb.add_theme_constant_override("separation", 14)
 	_briefing_panel.add_child(vb)
 
-	var h := _make_lbl("MISSION BRIEFING  //  SECTOR 01: NIGHT OFFICE", 24, Color(1.0, 0.86, 0.14))
+	var h := _make_lbl("QUICK START  //  4 BUTTONS TO MASTER", 24, Color(1.0, 0.86, 0.14))
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(h)
 
-	var mission := _make_lbl("OBJECTIVE: Ascend 3 atrium floors, destroy the UV Shield Mech on Floor 3, shatter the Soul Vault (1/5 ARM), and enter the Penthouse Elevator to Sector 02.", 16, Color(0.16, 0.94, 1.0))
+	var mission := _make_lbl("GOAL: Smash B.O.O. Tower for $1,000,000, destroy the Floor 3 Mech, and reclaim your stolen body.", 15, Color(0.16, 0.94, 1.0))
 	mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mission.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(mission)
 
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 24)
-	vb.add_child(cols)
-
-	var c1 := VBoxContainer.new()
-	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c1.add_theme_constant_override("separation", 6)
-	cols.add_child(c1)
-	c1.add_child(_make_lbl("CORE CONTROLS", 17, Color(1.0, 0.84, 0.14)))
-	var ctrl_txt := _make_lbl(
-		"1. POSSESS    Hold [RMB] & release on ANY prop\n2. COMBO      Look for GLOWING GOLD prop -> press [E]\n3. UNLEASH    Press [LMB] to fire your item / combo!\n\nSPACE         Jump  |  HOLD IN AIR = Ghost Flight\nC / CTRL      AIR SLAM (while airborne -> crater shockwave!)\nQ (ABILITY)   Your Black Market Superpower (Hijack / Tornado / EMP)\nF / V / R     Throw prop / 1st-3rd Camera / Instant Restart",
-		14,
-		Color(0.90, 0.94, 0.98)
+	var quick := _make_lbl(
+		"[RMB]  Hold & release on any object  ->  POSSESS IT\n" +
+		"[E]    HOLD 0.35s on a GOLD object   ->  CHARGE SUPER COMBO\n" +
+		"[LMB]  Fire item / combo   |   [Q] Superpower   |   [C] Air Slam\n" +
+		"[B]    Spend $ in-game at Lobby & Elevator Black Market Terminals",
+		16,
+		Color(0.95, 0.97, 1.0)
 	)
-	ctrl_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	c1.add_child(ctrl_txt)
-
-	var c2 := VBoxContainer.new()
-	c2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c2.add_theme_constant_override("separation", 6)
-	cols.add_child(c2)
-	c2.add_child(_make_lbl("KEY FORBIDDEN COMBOS [E]", 17, Color(1.0, 0.44, 0.12)))
-	var combo_txt := _make_lbl(
-		"Chair + Extinguisher      -> TURBO ROCKET DRIFT\nMicrowave + Metal Bin     -> PLASMA BOMB (DING!)\nToaster + Fridge/Water    -> 10,000V ELECTROSHOCK\nSpeaker + Microwave       -> SONIC PLASMA WAVE\n4K TV + Fridge/Water      -> SHORT-CIRCUIT BLAST\nDeep Fryer + Water        -> GREASE FIREBALL\nGas Canister + Toaster    -> ROCKET TORPEDO\nBlender / Washer + Metal  -> METAL BEYBLADE\n\nSUPERPOWER [Q]: Press Q at a Robot for 1st-person Hijack (24s CD; -4s per Combo)!",
-		14,
-		Color(0.92, 0.95, 0.98)
-	)
-	combo_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	c2.add_child(combo_txt)
+	quick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(quick)
 
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 16)

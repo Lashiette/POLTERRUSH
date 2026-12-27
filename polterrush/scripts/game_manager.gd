@@ -99,6 +99,7 @@ var equipped_power: String = "hijack"
 var unlocked_skins: Array[String] = ["cyan"]
 var equipped_skin: String = "cyan"
 var onboarding_completed: bool = false
+var intro_seen: bool = false
 
 const COMBO_DECAY_TIME: float = 4.5
 
@@ -128,6 +129,7 @@ func load_progress() -> void:
 	career_total_kills = int(cfg.get_value("records", "career_total_kills", 0))
 	career_bank = int(cfg.get_value("market", "career_bank", 0))
 	onboarding_completed = bool(cfg.get_value("records", "onboarding_completed", false))
+	intro_seen = bool(cfg.get_value("records", "intro_seen", false))
 
 	var up = cfg.get_value("market", "unlocked_powers", ["hijack"])
 	if up is Array:
@@ -172,6 +174,7 @@ func save_progress() -> void:
 	cfg.set_value("records", "career_runs_completed", career_runs_completed)
 	cfg.set_value("records", "career_total_kills", career_total_kills)
 	cfg.set_value("records", "onboarding_completed", onboarding_completed)
+	cfg.set_value("records", "intro_seen", intro_seen)
 
 	cfg.set_value("market", "career_bank", career_bank)
 	cfg.set_value("market", "unlocked_powers", unlocked_powers)
@@ -228,6 +231,15 @@ func buy_or_equip_skin(skin_id: String) -> bool:
 				save_progress()
 				return true
 	return false
+
+
+func buy_run_perk(perk_id: String, cost: int) -> bool:
+	if has_perk(perk_id) or career_bank < cost:
+		return false
+	career_bank -= cost
+	add_perk(perk_id)
+	save_progress()
+	return true
 
 
 func roll_mutator(sector_num: int) -> Dictionary:

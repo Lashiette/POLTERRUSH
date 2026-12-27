@@ -5,12 +5,14 @@ var _player: PlayerController = null
 var _hud: HudController = null
 var _menu: MenuController = null
 var _elevator_ride: ElevatorRide = null
+var _intro_cutscene: IntroCutscene = null
 var _world_env: WorldEnvironment = null
 var _moon_light: DirectionalLight3D = null
 var _menu_cam: Camera3D = null
 var _menu_cam_angle: float = 0.0
 var _in_menu: bool = true
 var _in_elevator: bool = false
+var _in_intro: bool = false
 
 
 func _ready() -> void:
@@ -41,13 +43,27 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _in_menu or _in_elevator:
+	if _in_menu or _in_elevator or _in_intro:
+		return
+
+	if event.is_action_pressed("open_market") and _hud != null and _player != null:
+		if _hud.is_shop_open:
+			_hud.close_ingame_shop()
+		elif not get_tree().paused:
+			var near_term := (_arena != null and _arena.market_terminal != null and _arena.market_terminal.is_player_near())
+			var in_lobby := _player.global_position.z >= 11.0
+			if near_term or in_lobby:
+				_hud.open_ingame_shop()
+			else:
+				ComicPopup.spawn(self, _player.global_position + Vector3(0, 1.7, 0), "BLACK MARKET AVAILABLE IN LOBBY / ELEVATOR", Color(1.0, 0.84, 0.14), 68)
 		return
 
 	if event.is_action_pressed("restart_floor") and not get_tree().paused:
 		_start_sector(GameManager.current_sector, GameManager.current_sector > 1)
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if GameManager.is_floor_complete:
+		if _hud != null and _hud.is_shop_open:
+			_hud.close_ingame_shop()
+		elif GameManager.is_floor_complete:
 			_enter_main_menu()
 		elif get_tree().paused:
 			_resume_game()
@@ -71,21 +87,21 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.26, 0.34, 0.52)
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.12
+	env.ambient_light_color = Color(0.18, 0.24, 0.38)
+	env.ambient_light_energy = 0.44
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.15
 	env.glow_enabled = true
-	env.glow_intensity = 0.85
-	env.glow_bloom = 0.28
-	env.glow_hdr_threshold = 0.95
+	env.glow_intensity = 0.95
+	env.glow_bloom = 0.32
+	env.glow_hdr_threshold = 0.90
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.18, 0.14, 0.30)
-	env.fog_density = 0.0032
-	env.volumetric_fog_density = 0.0085
-	env.volumetric_fog_albedo = Color(0.32, 0.56, 0.78)
-	env.volumetric_fog_emission = Color(0.06, 0.22, 0.36)
-	env.volumetric_fog_emission_energy = 0.12
+	env.fog_light_color = Color(0.12, 0.14, 0.26)
+	env.fog_density = 0.0028
+	env.volumetric_fog_density = 0.011
+	env.volumetric_fog_albedo = Color(0.28, 0.54, 0.78)
+	env.volumetric_fog_emission = Color(0.05, 0.20, 0.34)
+	env.volumetric_fog_emission_energy = 0.14
 
 	_world_env = WorldEnvironment.new()
 	_world_env.environment = env
@@ -150,7 +166,13 @@ func _setup_menu_camera() -> void:
 func _setup_menu() -> void:
 	_menu = MenuController.new()
 	add_child(_menu)
-	_menu.start_game_requested.connect(func(): _start_sector(1, false))
+	_menu.start_game_requested.connect(func():
+		if not GameManager.intro_seen:
+			_play_intro_then_start()
+		else:
+			_start_sector(1, false)
+	)
+	_menu.replay_intro_requested.connect(_play_intro_then_start)
 	_menu.start_sector2_requested.connect(func(): _start_sector(2, false))
 	_menu.resume_game_requested.connect(_resume_game)
 	_menu.restart_game_requested.connect(func(): _start_sector(GameManager.current_sector, GameManager.current_sector > 1))
@@ -171,16 +193,37 @@ func _clear_play_objects() -> void:
 	if _elevator_ride != null and is_instance_valid(_elevator_ride):
 		_elevator_ride.queue_free()
 		_elevator_ride = null
+	if _intro_cutscene != null and is_instance_valid(_intro_cutscene):
+		_intro_cutscene.queue_free()
+		_intro_cutscene = null
 
 	for child in get_children():
 		if child is RigidBody3D or child is ComicPopup or child is MeshInstance3D:
 			child.queue_free()
 
 
+func _play_intro_then_start() -> void:
+	get_tree().paused = false
+	_in_menu = false
+	_in_elevator = false
+	_in_intro = true
+	_menu.show_screen(MenuController.Screen.NONE)
+	_clear_play_objects()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	_intro_cutscene = IntroCutscene.new()
+	add_child(_intro_cutscene)
+	_intro_cutscene.intro_finished.connect(func():
+		_in_intro = false
+		_start_sector(1, false)
+	)
+
+
 func _enter_main_menu() -> void:
 	get_tree().paused = false
 	_in_menu = true
 	_in_elevator = false
+	_in_intro = false
 	Engine.time_scale = 1.0
 	_clear_play_objects()
 
@@ -217,6 +260,7 @@ func _start_sector(sector_num: int, keep_progress: bool) -> void:
 	get_tree().paused = false
 	_in_menu = false
 	_in_elevator = false
+	_in_intro = false
 	_menu.show_screen(MenuController.Screen.NONE)
 	_clear_play_objects()
 
@@ -237,7 +281,7 @@ func _start_sector(sector_num: int, keep_progress: bool) -> void:
 	var enemy_count := _arena.build_sector(sector_num)
 
 	_player = PlayerController.new()
-	_player.position = Vector3(0.0, 0.4, 15.0)
+	_player.position = Vector3(0.0, 0.4, 22.0)
 	add_child(_player)
 
 	_hud = HudController.new()

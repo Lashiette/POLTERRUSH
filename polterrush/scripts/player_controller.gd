@@ -29,7 +29,15 @@ var _air_time: float = 0.0
 var _speed_surge_timer: float = 0.0
 
 # Interactive 3-Step First-Run Onboarding (auto-completes once you Possess -> Fuse -> Fire Combo!)
-var onboarding_step: int = 3 # 0=Possess, 1=Fuse [E], 2=Fire Combo [LMB], 3=Done
+var onboarding_step: int = 3 # 0=Possess, 1=Hold [E] 0.35s to Fuse, 2=Fire Combo [LMB], 3=Done
+
+# Deserving 0.35s Charged Combo Fuse + Body-Part Reclamation Slow-Mo
+var _fuse_charging: bool = false
+var _fuse_charge_time: float = 0.0
+const FUSE_CHARGE_DURATION: float = 0.35
+var _fuse_target: PropItem = null
+var _reclaim_slowmo_timer: float = 0.0
+var _hand_reach: float = 0.0
 
 # === SUPERPOWER [Q] (Neural Hijack / Telekinesis Tornado / EMP Blackout from Black Market!) ===
 var is_hijacking_robot: bool = false
@@ -133,6 +141,11 @@ func _refresh_perk_stats() -> void:
 
 
 func _on_vault_claimed(_pid: String, _pname: String, _desc: String) -> void:
+	# Dramatic Slow-Mo Body-Part Reclamation Effect!
+	_reclaim_slowmo_timer = 1.25
+	_hand_reach = 1.0
+	_trigger_impact_juice(Color(1.0, 0.88, 0.16), 0.42, 0.05)
+	emit_signal("impact_frame_triggered", Color(1.0, 0.88, 0.18))
 	_update_active_camera()
 	_emit_state()
 
@@ -289,7 +302,13 @@ func _input(event: InputEvent) -> void:
 
 	if event.is_action_pressed("magnet_snap"):
 		if not is_hijacking_robot:
-			_try_magnet_snap()
+			_begin_fuse_charge()
+
+	if event.is_action_released("magnet_snap"):
+		if _fuse_charging:
+			if _fuse_charge_time < FUSE_CHARGE_DURATION:
+				ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.5, 0), "HOLD [E] 0.35s TO FUSE!", Color(1.0, 0.84, 0.14), 68)
+			_cancel_fuse_charge()
 
 	if event.is_action_pressed("hijack_robot"):
 		_try_trigger_hijack_superpower()
@@ -350,8 +369,24 @@ func _physics_process(delta: float) -> void:
 		invuln_timer -= unscaled_delta
 	if rescue_slowmo_timer > 0.0:
 		rescue_slowmo_timer -= unscaled_delta
+	if _reclaim_slowmo_timer > 0.0:
+		_reclaim_slowmo_timer = maxf(0.0, _reclaim_slowmo_timer - unscaled_delta)
+	if _hand_reach > 0.0:
+		_hand_reach = maxf(0.0, _hand_reach - unscaled_delta * 3.0)
 	if _viewmodel_kick > 0.0:
 		_viewmodel_kick = maxf(0.0, _viewmodel_kick - unscaled_delta * 5.0)
+
+	# === DESERVING 0.35s CHARGED COMBO FUSE ===
+	if _fuse_charging:
+		if not Input.is_action_pressed("magnet_snap") or _fuse_target == null or not is_instance_valid(_fuse_target) or possessed_prop_type.is_empty():
+			_cancel_fuse_charge()
+		else:
+			_fuse_charge_time += unscaled_delta
+			_hand_reach = clampf(_fuse_charge_time / FUSE_CHARGE_DURATION, 0.0, 1.0)
+			if _fuse_charge_time >= FUSE_CHARGE_DURATION:
+				var locked_t := _fuse_target
+				_cancel_fuse_charge()
+				_complete_fuse_snap(locked_t)
 
 	# === FIRST-PERSON ROBOT HIJACK COUNTDOWN, WARNING BEEPS & PLASMA RIFLE ===
 	if is_hijacking_robot:
@@ -388,7 +423,7 @@ func _physics_process(delta: float) -> void:
 		_update_camera_juice(delta, unscaled_delta)
 		return
 
-	# Time-scale priority: Hit-Stop > 21:9 Finale Kill-Cam > Slow-Mo Aim > Normal
+	# Time-scale priority: Hit-Stop > 21:9 Finale Kill-Cam > Body Reclaim > Slow-Mo Aim > Normal
 	if _hitstop_timer > 0.0:
 		_hitstop_timer -= unscaled_delta
 		Engine.time_scale = 0.04
@@ -399,6 +434,9 @@ func _physics_process(delta: float) -> void:
 		_update_kill_cam(unscaled_delta)
 		if _kill_cam_timer <= 0.0:
 			_end_finale_kill_cam()
+	elif _reclaim_slowmo_timer > 0.0:
+		Engine.time_scale = 0.34
+		AudioFX.set_slowmo_intensity(0.55)
 	elif is_slowmo_holding or rescue_slowmo_timer > 0.0:
 		if is_slowmo_holding:
 			slowmo_energy = maxf(0.0, slowmo_energy - unscaled_delta)
@@ -592,9 +630,12 @@ func _move_player(delta: float, unscaled_delta: float) -> void:
 		elif Input.is_action_just_pressed("jump") and _air_jumps_left > 0 and not is_hijacking_robot:
 			_air_jumps_left -= 1
 			_jump_buffer_timer = 0.0
-			velocity.y = jump_vel * 1.05
-			AudioFX.play_sfx("whoosh", 0.1, -3.0)
-			FxSpawner.spawn_puff(get_tree().current_scene, global_position, GameManager.get_skin_color(), 4, 0.65)
+			velocity.y = jump_vel * 1.12
+			AudioFX.play_sfx("snap", 0.08, 1.2)
+			AudioFX.play_sfx("whoosh", 0.08, 0.5)
+			# Visible Kinetic Legs Boot Shockwave Ring!
+			FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.1, 0), 3.6, GameManager.get_skin_color())
+			FxSpawner.spawn_puff(get_tree().current_scene, global_position, GameManager.get_skin_color(), 6, 0.85)
 		elif Input.is_action_pressed("jump") and flight_energy > 0.05 and not is_hijacking_robot:
 			is_flying = true
 			flight_energy = maxf(0.0, flight_energy - unscaled_delta)
@@ -779,21 +820,29 @@ func _scan_targets() -> void:
 
 
 func _update_tether_beam() -> void:
-	if (is_slowmo_holding or rescue_slowmo_timer > 0.0) and _targeted_prop != null and is_instance_valid(_targeted_prop):
+	var target_node: PropItem = null
+	var beam_col := GameManager.get_skin_color()
+	if _fuse_charging and _fuse_target != null and is_instance_valid(_fuse_target):
+		target_node = _fuse_target
+		beam_col = Color(1.0, 0.86, 0.12) # Crackling Gold Charge Arc!
+	elif (is_slowmo_holding or rescue_slowmo_timer > 0.0) and _targeted_prop != null and is_instance_valid(_targeted_prop):
+		target_node = _targeted_prop
+
+	if target_node != null:
 		var start := global_position + Vector3(0, 0.88, 0)
-		var end := _targeted_prop.global_position + Vector3(0, 0.15, 0)
+		var end := target_node.global_position + Vector3(0, 0.20, 0)
 		var dist := start.distance_to(end)
 		if dist > 0.25:
 			_tether_mesh.visible = true
 			var tmat := _tether_mesh.material_override as StandardMaterial3D
 			if tmat != null:
-				var c := GameManager.get_skin_color()
-				tmat.albedo_color = Color(c.r, c.g, c.b, 0.85)
-				tmat.emission = c
+				tmat.albedo_color = Color(beam_col.r, beam_col.g, beam_col.b, 0.90)
+				tmat.emission = beam_col
 			_tether_mesh.global_position = (start + end) * 0.5
 			_tether_mesh.look_at(end, Vector3.UP)
 			_tether_mesh.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-			_tether_mesh.scale = Vector3(1.0, dist, 1.0)
+			var thick := 1.8 if _fuse_charging else 1.0
+			_tether_mesh.scale = Vector3(thick, dist, thick)
 			return
 	_tether_mesh.visible = false
 
@@ -849,17 +898,22 @@ func _execute_air_slam_impact() -> void:
 				enemy.apply_stun(2.4, "LAUNCHED")
 
 
-func _try_magnet_snap() -> void:
+func _cancel_fuse_charge() -> void:
+	_fuse_charging = false
+	_fuse_charge_time = 0.0
+	_fuse_target = null
+
+
+func _begin_fuse_charge() -> void:
 	if possessed_prop_type.is_empty():
 		if _targeted_prop != null and is_instance_valid(_targeted_prop):
 			_begin_zip_into_prop(_targeted_prop, false)
 		return
 
 	var target := _snap_prop if _snap_prop != null else _targeted_prop
-	# Extra UX forgiveness: if pressing [E] while a golden combo partner is right nearby, auto-snap it!
 	if target == null and not _combo_partner_props.is_empty():
 		var nearest_p: PropItem = null
-		var best_d := 14.0
+		var best_d := 16.0
 		for cp in _combo_partner_props:
 			if is_instance_valid(cp):
 				var d := global_position.distance_to(cp.global_position)
@@ -869,20 +923,29 @@ func _try_magnet_snap() -> void:
 		target = nearest_p
 
 	if target == null or not is_instance_valid(target):
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.6, 0), "LOOK AT GOLD PROP [E]", Color(1.0, 0.84, 0.14), 68)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.6, 0), "LOOK AT GOLD PROP [HOLD E]", Color(1.0, 0.84, 0.14), 68)
 		return
 	var reach_mult := 1.8 if GameManager.has_perk("magnet_overdrive") else 1.0
-	var max_reach := (21.0 if GameManager.has_soul_part("left_hand") else 14.0) * reach_mult
+	var max_reach := (22.0 if GameManager.has_soul_part("left_hand") else 15.0) * reach_mult
 	if target.global_position.distance_to(global_position) > max_reach:
 		return
 
+	_fuse_charging = true
+	_fuse_charge_time = 0.0
+	_fuse_target = target
+	AudioFX.play_sfx("hijack_in", 0.15, -3.5)
+
+
+func _complete_fuse_snap(target: PropItem) -> void:
+	if target == null or not is_instance_valid(target):
+		return
 	var snap_pos := target.global_position
 	fused_prop_type = target.prop_type
 	target.queue_free()
-	AudioFX.play_sfx("snap", 0.06, 1.5)
-	FxSpawner.spawn_zip_trail(get_tree().current_scene, snap_pos, global_position + Vector3(0, 0.9, 0), Color(1.0, 0.85, 0.12))
-	_viewmodel_kick = 0.55
-	_screen_shake = maxf(_screen_shake, 0.16)
+	AudioFX.play_sfx("snap", 0.04, 2.2)
+	FxSpawner.spawn_zip_trail(get_tree().current_scene, snap_pos, global_position + Vector3(0, 0.9, 0), Color(1.0, 0.86, 0.12))
+	_viewmodel_kick = 0.72
+	_hand_reach = 1.0
 
 	if GameManager.has_perk("magnet_overdrive"):
 		_speed_surge_timer = 1.8
@@ -893,11 +956,13 @@ func _try_magnet_snap() -> void:
 		var cid := String(active_combo["id"])
 		var cname := String(active_combo["name"])
 		GameManager.register_combo_discovery(cid, cname)
-		var cd_cut := 8.0 if GameManager.has_perk("combo_frenzy") else 4.0
+		GameManager.add_damage(1500, "CHARGED COMBO FUSE: " + cname)
+		var cd_cut := 9.0 if GameManager.has_perk("combo_frenzy") else 6.0
 		hijack_cooldown = maxf(0.0, hijack_cooldown - cd_cut)
-		AudioFX.play_sfx("combo", 0.04, 2.5)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.9, 0), cname + " // PRESS [LMB]!", active_combo["color"], 96)
-		emit_signal("impact_flash", active_combo["color"])
+		AudioFX.play_sfx("combo", 0.02, 3.0)
+		FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.7, 0), 5.5, Color(1.0, 0.86, 0.14))
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.9, 0), cname + " +$1,500 // [LMB]!", active_combo["color"], 102)
+		_trigger_impact_juice(active_combo["color"], 0.32, 0.05)
 		if onboarding_step == 1:
 			onboarding_step = 2
 
@@ -1528,6 +1593,8 @@ func _update_camera_juice(delta: float, unscaled_delta: float) -> void:
 		_fps_fused_holder.rotation.x = lerpf(_fps_fused_holder.rotation.x, 0.0, clampf(unscaled_delta * 12.0, 0.0, 1.0))
 	_fps_aura_ring.rotate_y(unscaled_delta * 2.8)
 	_fps_aura_ring.position.y = -0.48 + sin(_view_bob_time) * 0.030
+	if _fps_spectral_hand.visible:
+		_fps_spectral_hand.position = Vector3(-0.38 + _hand_reach * 0.14, -0.34 + _hand_reach * 0.12 + sin(_view_bob_time) * 0.02, -0.62 - _hand_reach * 0.28)
 
 	if not active_combo.is_empty():
 		_fps_fused_holder.rotate_y(unscaled_delta * 3.4)
@@ -1737,6 +1804,8 @@ func get_hud_state() -> Dictionary:
 		"hijack_ready": (hijack_cooldown <= 0.0) and (not is_hijacking_robot),
 		"hijack_charge_ratio": 1.0 - (hijack_cooldown / maxf(base_cd, 0.1)),
 		"can_air_slam": (not is_on_floor()) and (_air_time >= 0.14) and (not is_hijacking_robot) and (not is_air_slamming),
+		"fuse_charging": _fuse_charging,
+		"fuse_ratio": clampf(_fuse_charge_time / FUSE_CHARGE_DURATION, 0.0, 1.0),
 		"onboarding_step": onboarding_step,
 		"camera_mode": "3RD PERSON" if (is_third_person or is_overload) else "1ST PERSON",
 		"is_overload": is_overload,

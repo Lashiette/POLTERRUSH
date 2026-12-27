@@ -43,6 +43,15 @@ var _target_hint: Label
 var _slowmo_bar: ProgressBar
 var _flight_bar: ProgressBar
 var _hijack_bar: ProgressBar
+var _fuse_bar: ProgressBar
+
+# In-Game Black Market Shop Overlay ([B] at Lobby Terminal!)
+var _ingame_shop_panel: PanelContainer
+var _shop_bank_lbl: Label
+var _shop_perks_box: HBoxContainer
+var _shop_powers_box: VBoxContainer
+var _shop_skins_box: HBoxContainer
+var is_shop_open: bool = false
 
 # Clean 3-Slot Action Dock ([LMB] | [E] COMBO | [Q] SUPERPOWER + Air Slam Pill)
 var _dock_container: VBoxContainer
@@ -155,6 +164,10 @@ func _process(delta: float) -> void:
 		_slowmo_vignette.visible = bool(st["is_slowmo"]) and not _cinema_active
 		_slowmo_bar.value = float(st["slowmo_ratio"]) * 100.0
 		_flight_bar.value = float(st["flight_ratio"]) * 100.0
+		var f_chg := bool(st.get("fuse_charging", false))
+		_fuse_bar.visible = f_chg
+		if f_chg:
+			_fuse_bar.value = float(st.get("fuse_ratio", 0.0)) * 100.0
 
 		# Live 3-Slot Action Dock Refresh (zero confusion about what LMB / E / Q / C do!)
 		_refresh_action_dock(st)
@@ -180,9 +193,9 @@ func _process(delta: float) -> void:
 		_onboard_panel.visible = (step < 3) and (not _cinema_active) and (not GameManager.is_floor_complete)
 		if _onboard_panel.visible:
 			match step:
-				0: _onboard_label.text = "TUTORIAL 1/3:  Namier na STOLICKU  ->  Drz [RMB] a pusti pre POSEDNUTIE"
-				1: _onboard_label.text = "TUTORIAL 2/3:  Najdi ZLATO SVIETIACI predmet (HASICAK)  ->  Stlac [E] pre KOMBO!"
-				2: _onboard_label.text = "TUTORIAL 3/3:  KOMBO NABITE!  ->  Stlac [LMB] a odpal ho cez sklo!"
+				0: _onboard_label.text = "1/3:  Namier na STOLICKU  ->  Drz [RMB] & pusti"
+				1: _onboard_label.text = "2/3:  Na ZLATY predmet DRZ [E] (0.35s) pre KOMBO!"
+				2: _onboard_label.text = "3/3:  KOMBO NABITE!  Stlac [LMB] a odpal ho!"
 
 		if _cinema_active:
 			_target_hint.text = ""
@@ -457,6 +470,15 @@ func _build_hud() -> void:
 	_hijack_bar.visible = false
 	_crosshair.add_child(_hijack_bar)
 
+	_fuse_bar = ProgressBar.new()
+	_fuse_bar.size = Vector2(110, 7)
+	_fuse_bar.position = Vector2(-55, -18)
+	_fuse_bar.max_value = 100.0
+	_fuse_bar.modulate = Color(1.0, 0.86, 0.12)
+	_fuse_bar.show_percentage = false
+	_fuse_bar.visible = false
+	_crosshair.add_child(_fuse_bar)
+
 	_target_hint = _make_label("", 15, Color(0.14, 0.95, 1.0), Color(0.03, 0.04, 0.06))
 	_target_hint.set_anchors_preset(Control.PRESET_CENTER)
 	_target_hint.offset_left = -300
@@ -554,6 +576,161 @@ func _build_hud() -> void:
 
 	_set_mouse_ignore_recursive(self)
 	_build_invoice_panel()
+	_build_ingame_shop_panel()
+
+
+func toggle_ingame_shop() -> void:
+	if is_shop_open:
+		close_ingame_shop()
+	else:
+		open_ingame_shop()
+
+
+func open_ingame_shop() -> void:
+	if GameManager.is_floor_complete:
+		return
+	is_shop_open = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	AudioFX.set_slowmo_intensity(0.75)
+	_refresh_ingame_shop()
+	_ingame_shop_panel.visible = true
+
+
+func close_ingame_shop() -> void:
+	is_shop_open = false
+	_ingame_shop_panel.visible = false
+	get_tree().paused = false
+	AudioFX.set_slowmo_intensity(0.0)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _build_ingame_shop_panel() -> void:
+	_ingame_shop_panel = PanelContainer.new()
+	_ingame_shop_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	_ingame_shop_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_ingame_shop_panel.offset_left = -450
+	_ingame_shop_panel.offset_right = 450
+	_ingame_shop_panel.offset_top = -295
+	_ingame_shop_panel.offset_bottom = 295
+	_ingame_shop_panel.visible = false
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.05, 0.09, 0.96)
+	sb.border_color = Color(1.0, 0.86, 0.14)
+	sb.border_width_top = 4
+	sb.border_width_left = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
+	sb.set_corner_radius_all(5)
+	sb.set_content_margin_all(20)
+	_ingame_shop_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_ingame_shop_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	_ingame_shop_panel.add_child(vb)
+
+	var h := _make_label("B.O.O. IN-GAME BLACK MARKET TERMINAL  //  [B] CLOSE", 22, Color(1.0, 0.86, 0.14), Color.BLACK)
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(h)
+
+	_shop_bank_lbl = _make_label("AVAILABLE $: $0", 17, Color(0.14, 0.96, 1.0), Color.BLACK)
+	_shop_bank_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_shop_bank_lbl)
+
+	vb.add_child(_make_label("INSTANT RUN UPGRADES (ACTIVE THIS TOWER RUN):", 13, Color(0.86, 0.92, 0.98), Color.BLACK))
+	_shop_perks_box = HBoxContainer.new()
+	_shop_perks_box.add_theme_constant_override("separation", 8)
+	vb.add_child(_shop_perks_box)
+
+	vb.add_child(_make_label("PERMANENT [Q] SUPERPOWERS (EQUIP LIVE):", 13, Color(0.86, 0.92, 0.98), Color.BLACK))
+	_shop_powers_box = VBoxContainer.new()
+	_shop_powers_box.add_theme_constant_override("separation", 6)
+	vb.add_child(_shop_powers_box)
+
+	vb.add_child(_make_label("COSMETIC AURA & TRAIL SKINS:", 13, Color(0.86, 0.92, 0.98), Color.BLACK))
+	_shop_skins_box = HBoxContainer.new()
+	_shop_skins_box.add_theme_constant_override("separation", 8)
+	vb.add_child(_shop_skins_box)
+
+	var close_btn := Button.new()
+	close_btn.text = "CLOSE TERMINAL & RESUME [B]"
+	close_btn.custom_minimum_size = Vector2(0, 42)
+	close_btn.pressed.connect(close_ingame_shop)
+	vb.add_child(close_btn)
+
+
+func _refresh_ingame_shop() -> void:
+	_shop_bank_lbl.text = "BLACK MARKET BANK: $%d   (Smash tower for $1,000,000 debt!)" % GameManager.career_bank
+
+	for ch in _shop_perks_box.get_children():
+		ch.queue_free()
+	var run_offers := [
+		{"id": "armor_plating", "name": "TITANIUM (+2 HP)", "cost": 8000},
+		{"id": "glass_vampire", "name": "SHATTER SURGE", "cost": 10000},
+		{"id": "volatile_props", "name": "VOLATILE THROW", "cost": 12000},
+		{"id": "slam_quake", "name": "SEISMIC SLAM", "cost": 12000},
+	]
+	for ro in run_offers:
+		var pid := String(ro["id"])
+		var cost := int(ro["cost"])
+		var owned := GameManager.has_perk(pid)
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 44)
+		b.text = "[ACTIVE]\n" + String(ro["name"]) if owned else ("%s\n$%d" % [String(ro["name"]), cost])
+		b.disabled = owned
+		b.pressed.connect(func():
+			if GameManager.buy_run_perk(pid, cost):
+				AudioFX.play_sfx("combo", 0.04, 2.2)
+				_refresh_ingame_shop()
+			else:
+				AudioFX.play_sfx("shield", 0.08, -1.0)
+		)
+		_shop_perks_box.add_child(b)
+
+	for ch in _shop_powers_box.get_children():
+		ch.queue_free()
+	for p in GameManager.SUPERPOWERS:
+		var pid := String(p["id"])
+		var owned := GameManager.unlocked_powers.has(pid)
+		var eq := (GameManager.equipped_power == pid)
+		var cost := int(p["cost"])
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 36)
+		b.text = ("[EQUIPPED] %s - %s" % [String(p["name"]), String(p["desc"])]) if eq else (
+			("[EQUIP] %s - %s" % [String(p["name"]), String(p["desc"])]) if owned else
+			("[BUY $%d] %s - %s" % [cost, String(p["name"]), String(p["desc"])])
+		)
+		b.pressed.connect(func():
+			if GameManager.buy_or_equip_power(pid):
+				AudioFX.play_sfx("combo", 0.04, 2.0)
+				_refresh_ingame_shop()
+			else:
+				AudioFX.play_sfx("shield", 0.08, -1.0)
+		)
+		_shop_powers_box.add_child(b)
+
+	for ch in _shop_skins_box.get_children():
+		ch.queue_free()
+	for s in GameManager.AURA_SKINS:
+		var sid := String(s["id"])
+		var owned := GameManager.unlocked_skins.has(sid)
+		var eq := (GameManager.equipped_skin == sid)
+		var cost := int(s["cost"])
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 38)
+		b.text = ("[ON] " + String(s["name"])) if eq else (String(s["name"]) if owned else ("%s ($%d)" % [String(s["name"]), cost]))
+		b.pressed.connect(func():
+			if GameManager.buy_or_equip_skin(sid):
+				AudioFX.play_sfx("snap", 0.04, 2.0)
+				_refresh_ingame_shop()
+			else:
+				AudioFX.play_sfx("shield", 0.08, -1.0)
+		)
+		_shop_skins_box.add_child(b)
 
 
 func _set_mouse_ignore_recursive(node: Node) -> void:
@@ -674,11 +851,10 @@ func _on_boss_status_changed(bname: String, hp: int, max_hp: int) -> void:
 	_boss_hp_bar.value = float(hp)
 
 
-func _on_vault_claimed(_pid: String, pname: String, _desc: String) -> void:
-	if GameManager.current_sector == 1:
-		_combo_banner.text = "%s ACQUIRED  //  ELEVATOR DOORS OPEN" % pname
-		_combo_banner.visible = true
-		_banner_timer = 5.0
+func _on_vault_claimed(_pid: String, pname: String, desc: String) -> void:
+	_combo_banner.text = "BODY RECLAIMED: %s\n%s" % [pname, desc]
+	_combo_banner.visible = true
+	_banner_timer = 5.2
 
 
 func _on_player_state_changed(st: Dictionary) -> void:

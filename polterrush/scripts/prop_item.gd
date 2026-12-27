@@ -200,10 +200,10 @@ func detonate_combo(center: Vector3) -> void:
 	armed_combo_id = ""
 
 	var perk_mult := 1.45 if GameManager.has_perk("chain_blast") else 1.0
-	var base_radius := 11.5 if cid in ["electro_shock", "grease_fireball", "sonic_plasma", "tv_shortcircuit"] else 9.6
+	var base_radius := 13.5 if cid in ["electro_shock", "grease_fireball", "sonic_plasma", "tv_shortcircuit"] else 11.8
 	var radius := base_radius * perk_mult
 	var blast_color := _get_combo_color(cid)
-	var blast_sfx := "zap" if cid in ["electro_shock", "tv_shortcircuit", "metal_beyblade"] else "explosion"
+	var blast_sfx := "zap" if cid in ["electro_shock", "tv_shortcircuit", "metal_beyblade"] else "robot_explode"
 	var blast_text := "BOOM!"
 	match cid:
 		"plasma_microwave": blast_text = "DING! KABOOM!"
@@ -216,11 +216,14 @@ func detonate_combo(center: Vector3) -> void:
 		"metal_beyblade": blast_text = "BEYBLADE!"
 		"centrifuge_cannon": blast_text = "CENTRIFUGE!"
 
-	AudioFX.play_sfx("ding", 0.04, 1.8)
-	AudioFX.play_sfx(blast_sfx, 0.08, 3.0)
-	ComicPopup.spawn(get_tree().current_scene, center + Vector3(0, 1.6, 0), blast_text, blast_color, 118)
-	_spawn_blast_sphere(center, radius * 0.62, blast_color)
-	GameManager.add_damage(3600, "ZAKÁZANÉ KOMBO: " + cname)
+	AudioFX.play_sfx("ding", 0.04, 2.0)
+	AudioFX.play_sfx(blast_sfx, 0.06, 3.4)
+	var root := get_tree().current_scene
+	ComicPopup.spawn(root, center + Vector3(0, 1.8, 0), blast_text, blast_color, 126)
+	FxSpawner.spawn_shockwave_ring(root, center + Vector3(0, 0.5, 0), radius * 0.92, blast_color)
+	FxSpawner.spawn_robot_explosion(root, center, Vector3.UP, false)
+	_spawn_blast_sphere(center, radius * 0.68, blast_color)
+	GameManager.add_damage(5400, "ZAKÁZANÉ KOMBO: " + cname)
 
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy):

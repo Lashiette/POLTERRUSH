@@ -1754,6 +1754,67 @@ func get_screen_markers() -> Dictionary:
 	return {"props": prop_markers, "hijack": hijack_marker, "boss": boss_marker, "vault": vault_marker, "elevator": elev_marker}
 
 
+func get_minimap_data() -> Dictionary:
+	# Compact real-time radar snapshot for HudMinimap (Combo partners highlighted in PULSING GOLD!)
+	var props_out: Array[Dictionary] = []
+	var has_prop := not possessed_prop_type.is_empty()
+	var need_combo := has_prop and active_combo.is_empty() and (not is_hijacking_robot)
+
+	for node in get_tree().get_nodes_in_group("props"):
+		if not is_instance_valid(node) or not (node is PropItem):
+			continue
+		var pr := node as PropItem
+		var is_combo := false
+		if need_combo:
+			is_combo = not ComboSystem.check_forbidden_combo(possessed_prop_type, pr.prop_type).is_empty()
+		props_out.append({"pos": pr.global_position, "is_combo": is_combo})
+
+	var enemies_out: Array[Dictionary] = []
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(node) and node is GhostHunter:
+			var gh := node as GhostHunter
+			enemies_out.append({"pos": gh.global_position, "is_boss": gh.is_boss})
+
+	var hazards_out: Array[Vector3] = []
+	for node in get_tree().get_nodes_in_group("hazards"):
+		if is_instance_valid(node) and node is Node3D:
+			hazards_out.append((node as Node3D).global_position)
+
+	var objective: Dictionary = {}
+	var elevs := get_tree().get_nodes_in_group("elevator_portal")
+	if not elevs.is_empty() and is_instance_valid(elevs[0]) and elevs[0].has_method("is_portal_open") and elevs[0].is_portal_open():
+		objective = {"pos": (elevs[0] as Node3D).global_position, "col": Color(0.20, 1.0, 0.65)}
+	else:
+		var vaults := get_tree().get_nodes_in_group("soul_vault")
+		if not vaults.is_empty() and is_instance_valid(vaults[0]) and vaults[0] is Node3D:
+			objective = {"pos": (vaults[0] as Node3D).global_position, "col": Color(1.0, 0.88, 0.16) if not GameManager.boss_alive else Color(0.16, 0.94, 1.0)}
+
+	var partner_hint := ""
+	if need_combo:
+		var partners := ComboSystem.get_combo_partners_for(possessed_prop_type)
+		if not partners.is_empty():
+			var names: Array[String] = []
+			for pt in partners:
+				names.append("+" + String(pt["partner_short"]))
+			partner_hint = "COMBO: " + " / ".join(names)
+	elif not active_combo.is_empty():
+		partner_hint = "ARMED! PRESS [LMB]"
+
+	var ftag := "F3" if global_position.y >= 9.6 else ("F2" if global_position.y >= 4.2 else "F1")
+	return {
+		"player_pos": global_position,
+		"player_yaw": _yaw,
+		"floor_tag": ftag,
+		"has_prop": has_prop,
+		"partner_hint": partner_hint,
+		"accent": GameManager.get_skin_color(),
+		"props": props_out,
+		"enemies": enemies_out,
+		"hazards": hazards_out,
+		"objective": objective,
+	}
+
+
 func get_hud_state() -> Dictionary:
 	var pwr := GameManager.get_equipped_power_data()
 	var base_cd := _get_power_base_cd()

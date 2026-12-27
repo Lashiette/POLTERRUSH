@@ -15,6 +15,7 @@ var _impact_frame_rect: ColorRect
 var _impact_alpha: float = 0.0
 var _impact_frame_timer: float = 0.0
 var _markers: HudMarkers
+var _minimap: HudMinimap
 
 var _cinema_top: ColorRect
 var _cinema_bot: ColorRect
@@ -134,6 +135,8 @@ func _on_cinema_mode_changed(active: bool, tag: String) -> void:
 	_cinema_tag.visible = active
 	_crosshair.visible = not active
 	_dock_container.visible = not active
+	if _minimap != null:
+		_minimap.visible = not active
 	var target_h := 88.0 if active else 0.0
 	var tw := create_tween()
 	tw.set_parallel(true)
@@ -166,6 +169,8 @@ func _process(delta: float) -> void:
 
 	if _player != null and is_instance_valid(_player):
 		_markers.update_markers(_player.get_screen_markers(), unscaled_delta)
+		if _minimap != null and _minimap.visible:
+			_minimap.update_radar(_player.get_minimap_data(), unscaled_delta)
 		var st := _player.get_hud_state()
 		var speed_mat := _speed_lines_rect.material as ShaderMaterial
 		if speed_mat != null:
@@ -516,6 +521,15 @@ func _build_hud() -> void:
 	tr.add_child(_rank_label)
 	tr.add_child(_combo_label)
 	tr.add_child(_overload_bar)
+
+	# RIGHT-SIDE CYBERPUNK COMBO-RADAR MINIMAP (Directly beneath Top-Right Telemetry!)
+	_minimap = HudMinimap.new()
+	_minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_minimap.offset_left = -214
+	_minimap.offset_right = -22
+	_minimap.offset_top = 114
+	_minimap.offset_bottom = 350
+	add_child(_minimap)
 
 	# CENTER ULTRA-CLEAN CROSSHAIR
 	_crosshair = Control.new()
@@ -1046,6 +1060,8 @@ func _on_floor_cleared(summary: Dictionary) -> void:
 	_boss_box.visible = false
 	_onboard_panel.visible = false
 	_dock_container.visible = false
+	if _minimap != null:
+		_minimap.visible = false
 	_invoice_panel.visible = true
 	_invoice_rank.text = "RANK %s  //  HUMANITY %d/5" % [String(summary["rank"]), int(summary.get("humanity_count", 2))]
 	var pb_t := "  [NEW PB!]" if bool(summary.get("is_new_time_pb", false)) else ""

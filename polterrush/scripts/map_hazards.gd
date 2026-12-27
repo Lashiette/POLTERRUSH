@@ -33,6 +33,25 @@ static func spawn_laser_gate(parent: Node3D, pos: Vector3, width: float = 5.4, h
 	return gate
 
 
+static func spawn_jump_vent(parent: Node3D, pos: Vector3, launch_vel: Vector3 = Vector3(0.0, 20.5, 0.0), label_txt: String = "JUMP VENT") -> Node3D:
+	var vent := JumpVentNode.new()
+	vent.position = pos
+	vent.launch_velocity = launch_vel
+	vent.vent_label = label_txt
+	parent.add_child(vent)
+	return vent
+
+
+static func spawn_lockdown_zone(parent: Node3D, pos: Vector3, trigger_size: Vector3, zone_name: String, reinforce_specs: Array[Dictionary]) -> Node3D:
+	var lz := LockdownZoneNode.new()
+	lz.position = pos
+	lz.box_size = trigger_size
+	lz.zone_title = zone_name
+	lz.reinforce_specs = reinforce_specs
+	parent.add_child(lz)
+	return lz
+
+
 class ExplosiveCoreNode extends StaticBody3D:
 	var accent_col: Color = Color(1.0, 0.28, 0.12)
 	var _detonated: bool = false
@@ -411,3 +430,152 @@ class LaserControlBox extends StaticBody3D:
 		if gate_owner != null and is_instance_valid(gate_owner):
 			gate_owner.disable_gate()
 		queue_free()
+
+
+class JumpVentNode extends Area3D:
+	# Kinetic Cyberpunk Air-Vent Catapult: launches player cleanly up to Tier 2 / Sky-Catwalks / Penthouse!
+	var launch_velocity: Vector3 = Vector3(0.0, 20.5, 0.0)
+	var vent_label: String = "JUMP VENT"
+	var _rings: Array[MeshInstance3D] = []
+	var _t: float = 0.0
+	var _cd: float = 0.0
+
+	func _ready() -> void:
+		add_to_group("jump_vents")
+		collision_layer = 0
+		collision_mask = 8 # Player
+		monitoring = true
+		monitorable = false
+
+		var col := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 1.65
+		cyl.height = 1.4
+		col.shape = cyl
+		col.position = Vector3(0, 0.7, 0)
+		add_child(col)
+
+		var steel_m := StandardMaterial3D.new()
+		steel_m.albedo_color = Color(0.08, 0.10, 0.14)
+		steel_m.metallic = 0.85
+		steel_m.roughness = 0.24
+
+		var base := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.55
+		cm.bottom_radius = 1.72
+		cm.height = 0.22
+		base.mesh = cm
+		base.material_override = steel_m
+		base.position = Vector3(0, 0.11, 0)
+		add_child(base)
+
+		var glow_m := StandardMaterial3D.new()
+		glow_m.albedo_color = Color(0.14, 0.96, 1.0, 0.80)
+		glow_m.emission_enabled = true
+		glow_m.emission = Color(0.14, 0.96, 1.0)
+		glow_m.emission_energy_multiplier = 3.2
+		glow_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+		for i in range(3):
+			var ring := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 1.08
+			tm.outer_radius = 1.18
+			ring.mesh = tm
+			ring.material_override = glow_m
+			ring.position = Vector3(0, 0.28 + float(i) * 0.65, 0)
+			add_child(ring)
+			_rings.append(ring)
+
+		var ol := OmniLight3D.new()
+		ol.light_color = Color(0.14, 0.96, 1.0)
+		ol.light_energy = 2.2
+		ol.omni_range = 7.0
+		ol.position = Vector3(0, 0.8, 0)
+		add_child(ol)
+
+		var lbl := Label3D.new()
+		lbl.text = "^^ " + vent_label + " ^^"
+		lbl.font_size = 28
+		lbl.outline_size = 6
+		lbl.modulate = Color(0.24, 0.96, 1.0)
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.position = Vector3(0, 1.95, 0)
+		add_child(lbl)
+
+		body_entered.connect(_on_body_entered)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _cd > 0.0:
+			_cd = maxf(0.0, _cd - delta)
+		for i in range(_rings.size()):
+			var phase := fmod(_t * 1.45 + float(i) * 0.333, 1.0)
+			_rings[i].position.y = 0.20 + phase * 2.1
+			var sc := 1.05 - phase * 0.30
+			_rings[i].scale = Vector3(sc, 1.0, sc)
+
+	func _on_body_entered(body: Node3D) -> void:
+		if _cd > 0.0:
+			return
+		if body is PlayerController:
+			_cd = 0.45
+			var p := body as PlayerController
+			p.velocity.y = launch_velocity.y
+			if absf(launch_velocity.x) > 0.1 or absf(launch_velocity.z) > 0.1:
+				p.velocity.x = launch_velocity.x
+				p.velocity.z = launch_velocity.z
+			p.flight_energy = p.max_flight_energy
+			p.is_air_slamming = false
+			AudioFX.play_sfx("whoosh", 0.06, 2.2)
+			AudioFX.play_sfx("snap", 0.04, 1.2)
+			var root := get_tree().current_scene
+			if root != null:
+				FxSpawner.spawn_shockwave_ring(root, global_position + Vector3(0, 0.35, 0), 4.2, Color(0.14, 0.96, 1.0))
+
+
+class LockdownZoneNode extends Area3D:
+	# Dynamic Security Lockdown: breaching a high-value zone triggers siren + deploys reinforcement squad!
+	var box_size: Vector3 = Vector3(18.0, 5.0, 18.0)
+	var zone_title: String = "SECURITY ZONE"
+	var reinforce_specs: Array[Dictionary] = []
+	var _triggered: bool = false
+
+	func _ready() -> void:
+		collision_layer = 0
+		collision_mask = 8 # Player
+		monitoring = true
+		monitorable = false
+		var col := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = box_size
+		col.shape = bs
+		add_child(col)
+		body_entered.connect(_on_body_entered)
+
+	func _on_body_entered(body: Node3D) -> void:
+		if _triggered or not (body is PlayerController):
+			return
+		_triggered = true
+		monitoring = false
+		AudioFX.play_sfx("hijack_beep", 0.02, 2.2)
+		var root := get_tree().current_scene
+		if root != null:
+			ComicPopup.spawn(root, (body as Node3D).global_position + Vector3(0, 2.3, 0), "LOCKDOWN: " + zone_title + " // REINFORCEMENTS!", Color(1.0, 0.24, 0.18), 66)
+		var parent_n := get_parent()
+		if parent_n == null:
+			return
+		for sp in reinforce_specs:
+			var bot := GhostHunter.new()
+			bot.hunter_type = String(sp.get("type", "striker"))
+			var pos: Vector3 = sp.get("pos", Vector3.ZERO)
+			bot.position = pos
+			parent_n.add_child(bot)
+			GameManager.enemies_total += 1
+			GameManager.enemies_remaining += 1
+			if root != null:
+				FxSpawner.spawn_shockwave_ring(root, pos + Vector3(0, 0.3, 0), 4.5, Color(1.0, 0.18, 0.18))
+				FxSpawner.spawn_puff(root, pos + Vector3(0, 1.4, 0), Color(1.0, 0.22, 0.18), 8, 0.9)
+		GameManager.emit_signal("stats_changed")

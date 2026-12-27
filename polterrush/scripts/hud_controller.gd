@@ -64,7 +64,7 @@ var _shop_powers_box: VBoxContainer
 var _shop_skins_box: HBoxContainer
 var is_shop_open: bool = false
 
-# Clean 3-Slot Action Dock ([LMB] | [E] COMBO | [Q] SUPERPOWER + Air Slam Pill)
+# Clean 4-Slot Tactical Action Dock ([LMB] | [E] COMBO | [Q] HIJACK | [X] ULTIMATE)
 var _dock_container: VBoxContainer
 var _vessel_label: Label
 var _air_slam_pill: Label
@@ -78,6 +78,10 @@ var _q_card: PanelContainer
 var _q_title: Label
 var _q_sub: Label
 var _q_bar: ProgressBar
+var _x_card: PanelContainer
+var _x_title: Label
+var _x_sub: Label
+var _x_bar: ProgressBar
 
 var _combo_banner: Label
 var _banner_timer: float = 0.0
@@ -234,10 +238,10 @@ func _process(delta: float) -> void:
 					_target_hint.text = "[E] FUSE COMBO -> %s!" % String(potential["name"])
 					_target_hint.modulate = Color(1.0, 0.86, 0.12)
 				elif cur.is_empty():
-					_target_hint.text = "[RMB] POSSESS %s  (%s)" % [String(tdata["short"]), String(tdata["ability_tag"])]
+					_target_hint.text = "[RMB] POSSESS %s [%s] (%s)" % [String(tdata["short"]), String(tdata.get("role", "")), String(tdata["ability_tag"])]
 					_target_hint.modulate = GameManager.get_skin_color()
 				else:
-					_target_hint.text = "[RMB] SWAP TO %s  (%s)" % [String(tdata["short"]), String(tdata["ability_tag"])]
+					_target_hint.text = "[RMB] SWAP %s [%s] (%s)" % [String(tdata["short"]), String(tdata.get("role", "")), String(tdata["ability_tag"])]
 					_target_hint.modulate = GameManager.get_skin_color()
 			else:
 				_target_hint.text = ""
@@ -259,33 +263,57 @@ func _refresh_action_dock(st: Dictionary) -> void:
 	_e_sub.text = String(st.get("e_desc", ""))
 	_set_card_border(_e_card, e_col)
 
-	# 3) [Q] Superpower Card
-	var q_name := String(st.get("q_name", "NEURAL HIJACK"))
-	var q_col: Color = st.get("q_col", Color(1.0, 0.24, 0.20))
+	# 3) [Q] PERMANENT NEURAL HIJACK Card
+	var q_col: Color = Color(1.0, 0.24, 0.20)
 	var hijacking := bool(st["is_hijacking"])
 	var q_ready := bool(st.get("hijack_ready", false))
 	var q_cd := float(st.get("hijack_cooldown", 0.0))
 	if hijacking:
 		_q_title.text = "[Q]  DETONATE (%.1fs)" % float(st["hijack_timer"])
-		_q_title.add_theme_color_override("font_color", Color(1.0, 0.22, 0.18))
-		_q_sub.text = "Self-destruct explosion + eject"
-		_q_bar.value = float(st["hijack_ratio"]) * 100.0
-		_q_bar.modulate = Color(1.0, 0.22, 0.18)
-		_set_card_border(_q_card, Color(1.0, 0.22, 0.18))
-	elif q_ready:
-		_q_title.text = "[Q]  " + q_name
 		_q_title.add_theme_color_override("font_color", q_col)
-		_q_sub.text = "READY  (Press Q to unleash)"
+		_q_sub.text = "Self-destruct + eject"
+		_q_bar.value = float(st["hijack_ratio"]) * 100.0
+		_q_bar.modulate = q_col
+		_set_card_border(_q_card, q_col)
+	elif q_ready:
+		_q_title.text = "[Q]  NEURAL HIJACK"
+		_q_title.add_theme_color_override("font_color", q_col)
+		_q_sub.text = "Aim at robot -> Control!"
 		_q_bar.value = 100.0
 		_q_bar.modulate = q_col
 		_set_card_border(_q_card, q_col)
 	else:
-		_q_title.text = "[Q]  " + q_name
+		_q_title.text = "[Q]  NEURAL HIJACK"
 		_q_title.add_theme_color_override("font_color", Color(0.62, 0.68, 0.76))
-		_q_sub.text = "CHARGING: %.1fs  (Combos -4s)" % q_cd
+		_q_sub.text = "CHARGING: %.1fs" % q_cd
 		_q_bar.value = float(st.get("hijack_charge_ratio", 0.0)) * 100.0
 		_q_bar.modulate = Color(1.0, 0.62, 0.14)
 		_set_card_border(_q_card, Color(0.32, 0.38, 0.48))
+
+	# 4) [X] DEDICATED BLACK MARKET ULTIMATE Card
+	var has_ult := bool(st.get("has_ult", false))
+	var x_col: Color = st.get("x_col", Color(0.55, 0.62, 0.72))
+	if not has_ult:
+		_x_title.text = "[X]  ULTIMATE SLOT"
+		_x_title.add_theme_color_override("font_color", Color(0.62, 0.68, 0.78))
+		_x_sub.text = "Buy in Black Market [B]"
+		_x_bar.value = 0.0
+		_x_bar.modulate = Color(0.35, 0.42, 0.52)
+		_set_card_border(_x_card, Color(0.30, 0.36, 0.46))
+	elif bool(st.get("ult_ready", false)):
+		_x_title.text = "[X]  " + String(st.get("x_name", "ULTIMATE"))
+		_x_title.add_theme_color_override("font_color", x_col)
+		_x_sub.text = "READY  (Press [X]!)"
+		_x_bar.value = 100.0
+		_x_bar.modulate = x_col
+		_set_card_border(_x_card, x_col)
+	else:
+		_x_title.text = "[X]  " + String(st.get("x_name", "ULTIMATE"))
+		_x_title.add_theme_color_override("font_color", Color(0.62, 0.68, 0.76))
+		_x_sub.text = "CHARGING: %.1fs" % float(st.get("ult_cooldown", 0.0))
+		_x_bar.value = float(st.get("ult_charge_ratio", 0.0)) * 100.0
+		_x_bar.modulate = Color(1.0, 0.62, 0.14)
+		_set_card_border(_x_card, Color(0.32, 0.38, 0.48))
 
 	# Air Slam contextual indicator (ONLY visible while airborne!)
 	_air_slam_pill.visible = bool(st.get("can_air_slam", false))
@@ -624,11 +652,11 @@ func _build_hud() -> void:
 	_combo_banner.visible = false
 	add_child(_combo_banner)
 
-	# === BOTTOM-CENTER CRYSTAL-CLEAR 3-SLOT ACTION DOCK ===
+	# === BOTTOM-CENTER CRYSTAL-CLEAR 4-SLOT TACTICAL ACTION DOCK ===
 	_dock_container = VBoxContainer.new()
 	_dock_container.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_dock_container.offset_left = -410
-	_dock_container.offset_right = 410
+	_dock_container.offset_left = -480
+	_dock_container.offset_right = 480
 	_dock_container.offset_top = -126
 	_dock_container.offset_bottom = -14
 	_dock_container.add_theme_constant_override("separation", 5)
@@ -685,13 +713,13 @@ func _build_hud() -> void:
 	vb2.add_child(_e_title)
 	vb2.add_child(_e_sub)
 
-	# Card 3: [Q] Equipped Superpower
+	# Card 3: [Q] Permanent Neural Hijack
 	_q_card = _make_dock_card(Color(1.0, 0.24, 0.20))
 	cards.add_child(_q_card)
 	var vb3 := VBoxContainer.new()
 	vb3.add_theme_constant_override("separation", 3)
 	_q_card.add_child(vb3)
-	_q_title = _make_label("[Q]  NEURAL HIJACK", 14, Color(1.0, 0.24, 0.20), Color.BLACK)
+	_q_title = _make_label("[Q]  NEURAL HIJACK", 13, Color(1.0, 0.24, 0.20), Color.BLACK)
 	_q_sub = _make_label("READY", 11, Color(0.76, 0.82, 0.90), Color.BLACK)
 	_q_bar = ProgressBar.new()
 	_q_bar.custom_minimum_size = Vector2(0, 6)
@@ -702,6 +730,24 @@ func _build_hud() -> void:
 	vb3.add_child(_q_title)
 	vb3.add_child(_q_sub)
 	vb3.add_child(_q_bar)
+
+	# Card 4: [X] Dedicated Black Market Ultimate
+	_x_card = _make_dock_card(Color(0.32, 0.38, 0.48))
+	cards.add_child(_x_card)
+	var vb4 := VBoxContainer.new()
+	vb4.add_theme_constant_override("separation", 3)
+	_x_card.add_child(vb4)
+	_x_title = _make_label("[X]  ULTIMATE SLOT", 13, Color(0.62, 0.68, 0.78), Color.BLACK)
+	_x_sub = _make_label("Buy in Shop [B]", 11, Color(0.76, 0.82, 0.90), Color.BLACK)
+	_x_bar = ProgressBar.new()
+	_x_bar.custom_minimum_size = Vector2(0, 6)
+	_x_bar.max_value = 100.0
+	_x_bar.value = 0.0
+	_x_bar.show_percentage = false
+	_style_bar(_x_bar, Color.WHITE)
+	vb4.add_child(_x_title)
+	vb4.add_child(_x_sub)
+	vb4.add_child(_x_bar)
 
 	_death_overlay = ColorRect.new()
 	_death_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -787,7 +833,7 @@ func _build_ingame_shop_panel() -> void:
 	_shop_perks_box.add_theme_constant_override("separation", 8)
 	vb.add_child(_shop_perks_box)
 
-	vb.add_child(_make_label("PERMANENT [Q] SUPERPOWERS (EQUIP LIVE):", 13, Color(0.86, 0.92, 0.98), Color.BLACK))
+	vb.add_child(_make_label("PERMANENT [X] ULTIMATE POWERS (KEEPS [Q] NEURAL HIJACK!):", 13, Color(0.86, 0.92, 0.98), Color.BLACK))
 	_shop_powers_box = VBoxContainer.new()
 	_shop_powers_box.add_theme_constant_override("separation", 6)
 	vb.add_child(_shop_powers_box)
@@ -1030,6 +1076,8 @@ func _on_player_state_changed(st: Dictionary) -> void:
 		_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.28))
 	else:
 		var pdata := ComboSystem.get_prop(p)
+		var role_s := String(pdata.get("role", ""))
+		var role_tag := (" [" + role_s + "]") if not role_s.is_empty() else ""
 		var dur := int(st.get("durability", 1))
 		var max_dur := maxi(1, int(st.get("max_durability", 1)))
 		var armor_tag := "  |  ARMOR %d/%d" % [dur, max_dur] if max_dur > 1 else "  |  1-HIT"
@@ -1040,7 +1088,7 @@ func _on_player_state_changed(st: Dictionary) -> void:
 			_vessel_label.text = "%s + %s%s" % [String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), armor_tag]
 			_vessel_label.add_theme_color_override("font_color", Color(0.14, 0.94, 1.0))
 		else:
-			_vessel_label.text = "%s%s  |  [F] THROW" % [String(pdata["name"]).to_upper(), armor_tag]
+			_vessel_label.text = "%s%s%s  |  [F] THROW" % [String(pdata["name"]).to_upper(), role_tag, armor_tag]
 			_vessel_label.add_theme_color_override("font_color", pdata["color"])
 
 

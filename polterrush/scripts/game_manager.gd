@@ -36,11 +36,11 @@ const MUTATORS: Array[Dictionary] = [
 	{"id": "vip_golden", "name": "VIP GOLDEN UNIT", "desc": "Golden B.O.O. VIP Robot (+$15,000 Bounty!)", "col": Color(1.0, 0.86, 0.14), "dmg_mult": 1.10},
 ]
 
-# === B.O.O. BLACK MARKET: 3 [Q] SUPERPOWERS & 4 AURA SKINS ===
+# === B.O.O. BLACK MARKET: DEDICATED [X] ULTIMATE SUPERPOWERS (Never overwrites [Q] Neural Hijack!) ===
 const SUPERPOWERS: Array[Dictionary] = [
-	{"id": "hijack", "name": "NEURAL HIJACK", "cost": 0, "cd": 24.0, "col": Color(1.0, 0.24, 0.20), "desc": "1st-Person Robot Control (4.2s / 8 Plasma Cells) + Self-Destruct"},
-	{"id": "tornado", "name": "TELEKINESIS TORNADO", "cost": 35000, "cd": 18.0, "col": Color(0.14, 0.96, 1.0), "desc": "14m Gravity Vortex rips robots & props skyward and slams them into glass!"},
-	{"id": "emp_blackout", "name": "EMP BLACKOUT", "cost": 60000, "cd": 20.0, "col": Color(0.74, 0.34, 1.0), "desc": "22m Skyscraper EMP stuns all bots (5s), breaks glass & fries nearby drones!"},
+	{"id": "phantom_surge", "name": "PHANTOM OVERCLOCK", "cost": 20000, "cd": 16.0, "col": Color(1.0, 0.84, 0.14), "desc": "[X] 14m Shockwave deflects all plasma bolts, refills Slow-Mo & +2 Prop Armor!"},
+	{"id": "tornado", "name": "TELEKINESIS TORNADO", "cost": 35000, "cd": 18.0, "col": Color(0.14, 0.96, 1.0), "desc": "[X] 14m Gravity Vortex rips robots & props skyward and slams them into glass!"},
+	{"id": "emp_blackout", "name": "EMP BLACKOUT", "cost": 60000, "cd": 20.0, "col": Color(0.74, 0.34, 1.0), "desc": "[X] 22m Skyscraper EMP shatters ALL Riot/Boss Shields (5s stun) & fries nearby drones!"},
 ]
 
 const AURA_SKINS: Array[Dictionary] = [
@@ -94,8 +94,8 @@ var best_rank_record: String = "-"
 var career_runs_completed: int = 0
 var career_total_kills: int = 0
 var career_bank: int = 0
-var unlocked_powers: Array[String] = ["hijack"]
-var equipped_power: String = "hijack"
+var unlocked_powers: Array[String] = []
+var equipped_power: String = ""
 var unlocked_skins: Array[String] = ["cyan"]
 var equipped_skin: String = "cyan"
 var onboarding_completed: bool = false
@@ -131,16 +131,16 @@ func load_progress() -> void:
 	onboarding_completed = bool(cfg.get_value("records", "onboarding_completed", false))
 	intro_seen = bool(cfg.get_value("records", "intro_seen", false))
 
-	var up = cfg.get_value("market", "unlocked_powers", ["hijack"])
+	var up = cfg.get_value("market", "unlocked_powers", [])
 	if up is Array:
 		unlocked_powers.clear()
 		for item in up:
-			unlocked_powers.append(String(item))
-	if not unlocked_powers.has("hijack"):
-		unlocked_powers.append("hijack")
-	equipped_power = String(cfg.get_value("market", "equipped_power", "hijack"))
-	if not unlocked_powers.has(equipped_power):
-		equipped_power = "hijack"
+			var s_item := String(item)
+			if s_item != "hijack" and not unlocked_powers.has(s_item):
+				unlocked_powers.append(s_item)
+	equipped_power = String(cfg.get_value("market", "equipped_power", ""))
+	if equipped_power == "hijack" or not unlocked_powers.has(equipped_power):
+		equipped_power = unlocked_powers[0] if not unlocked_powers.is_empty() else ""
 
 	var us = cfg.get_value("market", "unlocked_skins", ["cyan"])
 	if us is Array:
@@ -189,7 +189,7 @@ func get_equipped_power_data() -> Dictionary:
 	for p in SUPERPOWERS:
 		if String(p["id"]) == equipped_power:
 			return p
-	return SUPERPOWERS[0]
+	return {}
 
 
 func get_skin_color() -> Color:

@@ -26,9 +26,9 @@ var elevator_portal: ElevatorPortal = null
 var market_terminal: BlackMarketTerminal = null
 
 const FLOOR_2_Y: float = 5.6
-const CATWALK_Y: float = 8.4
+const CATWALK_Y: float = 11.2 # Aligned flush with Tier 3 Penthouse (full 5.6m headroom over Floor 2!)
 const FLOOR_3_Y: float = 11.2
-const CEIL_Y: float = 22.0
+const CEIL_Y: float = 24.0
 
 
 static func clear_cache() -> void:
@@ -479,22 +479,26 @@ func _build_enclosed_zones_and_ramps() -> void:
 		_add_arch_wall(Vector3(0.75, 5.2, 9.0), Vector3(sx, FLOOR_2_Y + 2.6, -42.5), wall_dark)
 
 	# =====================================================================
-	# UPPER FLANKING STEEL CATWALKS (y = 8.4) — Ghostrunner High-Ground Flank Routes!
+	# PENTHOUSE SKY-CATWALKS (y = 11.2 — FULL 5.6m HEADROOM OVER FLOOR 2!)
+	# Extends logically SOUTH straight from Tier 3 Penthouse (z = -70 -> -20)
+	# Reachable directly from Penthouse OR via Tier 2 Kinetic Jump-Vents!
 	# =====================================================================
-	var cat_mat := Color(0.09, 0.11, 0.15)
-	_add_static_box(Vector3(2.8, 0.22, 34.0), Vector3(-12.2, CATWALK_Y, -34.0), cat_mat)
-	_add_static_box(Vector3(2.8, 0.22, 34.0), Vector3(12.2, CATWALK_Y, -34.0), cat_mat)
-	# Cross-Atrium High Sniper Catwalk Bridge (z = -34.0, y = 8.4)
-	_add_static_box(Vector3(22.0, 0.22, 2.8), Vector3(0.0, CATWALK_Y, -34.0), cat_mat)
-	# Subtle edge glow rails along catwalks
+	var cat_mat := Color(0.085, 0.10, 0.145)
+	_add_static_box(Vector3(3.2, 0.26, 50.0), Vector3(-12.6, CATWALK_Y - 0.13, -45.0), cat_mat)
+	_add_static_box(Vector3(3.2, 0.26, 50.0), Vector3(12.6, CATWALK_Y - 0.13, -45.0), cat_mat)
+	# Cross-Atrium High Sky-Bridge (z = -36.0, y = 11.2)
+	_add_static_box(Vector3(22.4, 0.26, 3.2), Vector3(0.0, CATWALK_Y - 0.13, -36.0), cat_mat)
+	# Subtle edge neon safety handrails along Sky-Catwalks
 	var rail_led := StandardMaterial3D.new()
 	rail_led.albedo_color = sec
 	rail_led.emission_enabled = true
 	rail_led.emission = sec
 	rail_led.emission_energy_multiplier = 1.6
 	rail_led.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_add_decor_box(Vector3(22.0, 0.07, 0.09), Vector3(0.0, CATWALK_Y + 0.95, -32.65), rail_led)
-	_add_decor_box(Vector3(22.0, 0.07, 0.09), Vector3(0.0, CATWALK_Y + 0.95, -35.35), rail_led)
+	_add_decor_box(Vector3(22.4, 0.07, 0.09), Vector3(0.0, CATWALK_Y + 0.95, -34.45), rail_led)
+	_add_decor_box(Vector3(22.4, 0.07, 0.09), Vector3(0.0, CATWALK_Y + 0.95, -37.55), rail_led)
+	for sx in [-11.05, 11.05]:
+		_add_decor_box(Vector3(0.09, 0.07, 48.0), Vector3(sx, CATWALK_Y + 0.95, -45.0), rail_led)
 
 	# =====================================================================
 	# OPEN-AIR RAMPS: TIER 2 -> TIER 3 PENTHOUSE (x = +-23.0, z = -56.0 -> -70.0)
@@ -673,8 +677,29 @@ func _spawn_interactive_hazards() -> void:
 
 	# 3 Interactive Hanging Chandelier Traps (Boardroom Table, Grand Atrium & Penthouse Boss!)
 	MapHazards.spawn_chandelier_trap(self, Vector3(-26.0, FLOOR_2_Y - 0.4, -1.5), 0.0, accent)
-	MapHazards.spawn_chandelier_trap(self, Vector3(0.0, 11.8, -18.0), 0.0, _secondary_col())
-	MapHazards.spawn_chandelier_trap(self, Vector3(0.0, 19.6, -84.0), FLOOR_3_Y, Color(1.0, 0.72, 0.18))
+	MapHazards.spawn_chandelier_trap(self, Vector3(0.0, 14.5, -18.0), 0.0, _secondary_col())
+	MapHazards.spawn_chandelier_trap(self, Vector3(0.0, 21.0, -84.0), FLOOR_3_Y, Color(1.0, 0.72, 0.18))
+
+	# 6 Interactive Kinetic Air Jump-Vents (logical high-speed vertical shortcuts across all 3 tiers!)
+	# Floor 1 -> Floor 2 Shortcuts (Rear Atrium Corners)
+	MapHazards.spawn_jump_vent(self, Vector3(-9.5, 0.0, -32.0), Vector3(-2.5, 19.5, -2.0), "VENT -> FLOOR 2")
+	MapHazards.spawn_jump_vent(self, Vector3(9.5, 0.0, -32.0), Vector3(2.5, 19.5, -2.0), "VENT -> FLOOR 2")
+	# Floor 2 -> Floor 3 Sky-Catwalks (Launches straight onto the y=11.2 Penthouse Overlook Catwalks!)
+	MapHazards.spawn_jump_vent(self, Vector3(-18.5, FLOOR_2_Y, -22.0), Vector3(3.5, 19.5, -1.5), "VENT -> SKY CATWALK")
+	MapHazards.spawn_jump_vent(self, Vector3(18.5, FLOOR_2_Y, -22.0), Vector3(-3.5, 19.5, -1.5), "VENT -> SKY CATWALK")
+	# Penthouse Arena Boss-Shockwave Evasion & Air-Slam Launch Vents!
+	MapHazards.spawn_jump_vent(self, Vector3(-24.0, FLOOR_3_Y, -84.0), Vector3(5.5, 18.5, 0.0), "AIR SLAM VENT")
+	MapHazards.spawn_jump_vent(self, Vector3(24.0, FLOOR_3_Y, -84.0), Vector3(-5.5, 18.5, 0.0), "AIR SLAM VENT")
+
+	# 2 Dynamic Security Lockdown Encounters (Breaching triggers alarm + deploys tactical reinforcements!)
+	MapHazards.spawn_lockdown_zone(self, Vector3(-26.0, 2.5, -34.0), Vector3(20.0, 5.0, 26.0), "CONFISCATION VAULT", [
+		{"type": "striker", "pos": Vector3(-19.0, 0.2, -24.0)},
+		{"type": "riot", "pos": Vector3(-22.0, 0.2, -44.0)},
+	])
+	MapHazards.spawn_lockdown_zone(self, Vector3(26.0, FLOOR_2_Y + 2.5, -34.0), Vector3(20.0, 5.0, 28.0), "UPPER CAFETERIA", [
+		{"type": "striker", "pos": Vector3(20.0, FLOOR_2_Y + 0.2, -46.0)},
+		{"type": "striker", "pos": Vector3(28.0, FLOOR_2_Y + 0.2, -22.0)},
+	])
 
 
 func _build_lighting_godrays_and_atmosphere() -> void:
@@ -759,9 +784,10 @@ func _build_lighting_godrays_and_atmosphere() -> void:
 		# Tier 2 front edge (z=-15.1): leaves x=+-10.0 (width 5.4m) WIDE OPEN for Tier 1->2 ramps!
 		{"pos": Vector3(-25.2, FLOOR_2_Y + 0.55, -15.1), "size": Vector3(24.2, 1.0, 0.08)},
 		{"pos": Vector3(25.2, FLOOR_2_Y + 0.55, -15.1), "size": Vector3(24.2, 1.0, 0.08)},
-		# Tier 3 front edge (z=-70.1): leaves x=+-23.0 (width 6.0m) WIDE OPEN for Tier 2->3 ramps!
-		{"pos": Vector3(-13.6, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(12.2, 1.0, 0.08)},
-		{"pos": Vector3(13.6, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(12.2, 1.0, 0.08)},
+		# Tier 3 front edge (z=-70.1): leaves x=+-23.0 (ramps) AND x=+-12.6 (Sky-Catwalks) WIDE OPEN!
+		{"pos": Vector3(0.0, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(20.8, 1.0, 0.08)},
+		{"pos": Vector3(-17.2, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(5.0, 1.0, 0.08)},
+		{"pos": Vector3(17.2, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(5.0, 1.0, 0.08)},
 		{"pos": Vector3(-31.8, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(11.0, 1.0, 0.08)},
 		{"pos": Vector3(31.8, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(11.0, 1.0, 0.08)},
 	]:
@@ -986,7 +1012,7 @@ func _spawn_props() -> void:
 		_spawn_prop("speaker", Vector3(28.5, FLOOR_2_Y + 0.6, -34.0))
 		_spawn_prop("toaster", Vector3(31.5, FLOOR_2_Y + 1.55, -39.0))
 		_spawn_prop("water_cooler", Vector3(28.5, FLOOR_2_Y + 0.9, -42.0))
-		_spawn_prop("laptop", Vector3(0.0, CATWALK_Y + 0.45, -34.0))
+		_spawn_prop("laptop", Vector3(0.0, CATWALK_Y + 0.45, -36.0))
 
 		# Zone 7: Tier 3 Penthouse Boss Arena
 		_spawn_prop("chair", Vector3(-5.0, FLOOR_3_Y + 0.6, -71.5))
@@ -1039,7 +1065,7 @@ func _spawn_props() -> void:
 		_spawn_prop("gas_canister", Vector3(28.5, FLOOR_2_Y + 0.6, -36.0))
 		_spawn_prop("toaster", Vector3(31.5, FLOOR_2_Y + 1.55, -40.0))
 		_spawn_prop("blender", Vector3(0.0, FLOOR_2_Y + 0.6, -51.0))
-		_spawn_prop("gas_canister", Vector3(0.0, CATWALK_Y + 0.5, -34.0))
+		_spawn_prop("gas_canister", Vector3(0.0, CATWALK_Y + 0.5, -36.0))
 
 		# Tier 3 Pyro Penthouse Arena
 		_spawn_prop("deep_fryer", Vector3(-6.5, FLOOR_3_Y + 0.6, -71.5))
@@ -1074,26 +1100,31 @@ func _spawn_hunter(h_type: String, pos: Vector3, is_vip: bool = false) -> void:
 func _spawn_hunters() -> void:
 	var jx := func() -> float: return randf_range(-1.5, 1.5) if GameManager.onboarding_completed else 0.0
 
-	# Tier 1 across all 5 Ground Zones (5 bots)
-	_spawn_hunter("sweeper", Vector3(0.0 + jx.call(), 0.1, 10.0))          # Atrium Front
-	_spawn_hunter("sweeper", Vector3(-26.0 + jx.call(), 0.1, 4.0))        # Boardroom (under chandelier!)
-	_spawn_hunter("sniper", Vector3(26.0 + jx.call(), 0.1, -4.0))         # Data Center (near explosive cores!)
-	_spawn_hunter("sniper", Vector3(-26.0 + jx.call(), 0.1, -32.0))       # Confiscation Vault
-	_spawn_hunter("sweeper", Vector3(26.0 + jx.call(), 0.1, -34.0))       # Archive Logistics Bay
+	# TIER 1 (7 Tactical Units across Atrium, Boardroom, Data Center, Confiscation Vault & Archive!)
+	_spawn_hunter("striker", Vector3(-3.0 + jx.call(), 0.1, 10.0))        # Atrium Front Striker
+	_spawn_hunter("striker", Vector3(3.5 + jx.call(), 0.1, 5.5))          # Atrium Flanking Striker
+	_spawn_hunter("riot", Vector3(-26.0 + jx.call(), 0.1, 4.0))           # Boardroom Riot Shield (under chandelier!)
+	_spawn_hunter("striker", Vector3(-21.0 + jx.call(), 0.1, -9.0))       # Boardroom Rear Escort
+	_spawn_hunter("riot", Vector3(26.0 + jx.call(), 0.1, -4.0))           # Data Center Riot Shield (near Volatile Cores!)
+	_spawn_hunter("sniper", Vector3(-26.0 + jx.call(), 0.1, -32.0))       # Confiscation Vault Sniper
+	_spawn_hunter("striker", Vector3(26.0 + jx.call(), 0.1, -34.0))       # Archive Logistics Striker
 
-	# Tier 2: Director's Suite, Cyber-Cafeteria, Rear Bridge & Upper Catwalk (4-5 bots)
-	_spawn_hunter("sweeper", Vector3(-25.0 + jx.call(), FLOOR_2_Y + 0.1, -28.0))
-	_spawn_hunter("sweeper", Vector3(25.0 + jx.call(), FLOOR_2_Y + 0.1, -30.0))
-	_spawn_hunter("sniper", Vector3(0.0 + jx.call(), FLOOR_2_Y + 0.1, -50.0))
-	_spawn_hunter("sniper", Vector3(0.0, CATWALK_Y + 0.2, -34.0))          # High Catwalk Sniper!
+	# TIER 2 + HIGH SKY-CATWALKS (6-7 Units: Crossfire + Riot Squads + Catwalk Snipers!)
+	_spawn_hunter("riot", Vector3(-25.0 + jx.call(), FLOOR_2_Y + 0.1, -28.0))     # Director's Suite Riot Enforcer
+	_spawn_hunter("striker", Vector3(-22.0 + jx.call(), FLOOR_2_Y + 0.1, -42.0))  # Director's Suite Pursuer
+	_spawn_hunter("riot", Vector3(25.0 + jx.call(), FLOOR_2_Y + 0.1, -30.0))      # Cyber-Cafeteria Riot Enforcer
+	_spawn_hunter("sniper", Vector3(0.0 + jx.call(), FLOOR_2_Y + 0.1, -50.0))     # Rear Command Bridge Sniper
+	_spawn_hunter("sniper", Vector3(-12.6, CATWALK_Y + 0.2, -36.0))               # West Sky-Catwalk Overwatch Sniper!
+	_spawn_hunter("sniper", Vector3(12.6, CATWALK_Y + 0.2, -36.0))                # East Sky-Catwalk Overwatch Sniper!
 	if GameManager.get_mutator_id() == "vip_golden":
-		_spawn_hunter("sweeper", Vector3(0.0, FLOOR_2_Y + 0.1, -24.0), true)
+		_spawn_hunter("striker", Vector3(0.0, FLOOR_2_Y + 0.1, -24.0), true)
 
-	# Tier 3 Grand Penthouse: 2 Wing Enforcers + THE SECTOR MECH MINI-BOSS (3 units)
-	_spawn_hunter("sniper", Vector3(-16.0 + jx.call(), FLOOR_3_Y + 0.1, -90.0))
-	_spawn_hunter("sniper", Vector3(16.0 + jx.call(), FLOOR_3_Y + 0.1, -90.0))
+	# TIER 3 GRAND PENTHOUSE (4 Units: Riot Guard + 2 Wing Snipers + 2-PHASE SECTOR BOSS MECH!)
+	_spawn_hunter("sniper", Vector3(-17.5 + jx.call(), FLOOR_3_Y + 0.1, -90.0))
+	_spawn_hunter("sniper", Vector3(17.5 + jx.call(), FLOOR_3_Y + 0.1, -90.0))
+	_spawn_hunter("riot", Vector3(0.0, FLOOR_3_Y + 0.1, -76.0))
 	var boss_type := "boss_shield" if sector_num == 1 else "boss_pyro"
-	_spawn_hunter(boss_type, Vector3(0.0, FLOOR_3_Y + 0.1, -84.0))
+	_spawn_hunter(boss_type, Vector3(0.0, FLOOR_3_Y + 0.1, -85.0))
 
 
 func _spawn_soul_vault_and_elevator() -> void:

@@ -569,7 +569,7 @@ static func build_hunter_visual(hunter_type: String) -> Node3D:
 	var visor_y := 1.78
 
 	match hunter_type:
-		"sweeper":
+		"sweeper", "striker":
 			glb_path = "res://assets/models/robots/Enemy_2Legs_Gun.glb"
 			model_scale = 2.45
 			y_offset = 0.0
@@ -581,6 +581,12 @@ static func build_hunter_visual(hunter_type: String) -> Node3D:
 			y_offset = 0.0
 			rot_y = 180.0
 			visor_y = 2.15
+		"riot":
+			glb_path = "res://assets/models/robots/Enemy_Large_Gun.glb"
+			model_scale = 2.25
+			y_offset = 0.0
+			rot_y = 180.0
+			visor_y = 2.25
 		"boss_shield":
 			glb_path = "res://assets/models/robots/George.glb"
 			model_scale = 0.56
@@ -604,16 +610,28 @@ static func build_hunter_visual(hunter_type: String) -> Node3D:
 		root.add_child(rig)
 
 		# Subtle crimson threat light + tactical optical beacon so robots pop unmistakably in Neon-Noir lighting!
-		var beacon_col := Color(1.0, 0.36, 0.08) if hunter_type.begins_with("boss") else Color(1.0, 0.14, 0.18)
+		var beacon_col := Color(1.0, 0.44, 0.06) if (hunter_type.begins_with("boss") or hunter_type == "riot") else Color(1.0, 0.14, 0.18)
 		var threat_light := OmniLight3D.new()
 		threat_light.light_color = beacon_col
-		threat_light.light_energy = 2.6 if hunter_type.begins_with("boss") else 1.4
-		threat_light.omni_range = 6.5 if hunter_type.begins_with("boss") else 4.2
+		threat_light.light_energy = 2.6 if hunter_type.begins_with("boss") else 1.6
+		threat_light.omni_range = 6.5 if hunter_type.begins_with("boss") else 4.8
 		threat_light.position = Vector3(0.0, visor_y, -0.55)
 		root.add_child(threat_light)
 
-		# Boss-specific glowing hardware (Sleek Holographic UV Energy Shield / Explosive Pyro Reactor)
-		if hunter_type == "boss_shield":
+		# Riot Enforcer / Boss-specific glowing hardware (Holographic Energy Shield / Explosive Pyro Reactor)
+		if hunter_type == "riot":
+			var rshield := MeshInstance3D.new()
+			rshield.name = "RiotShieldMesh"
+			var rsm := BoxMesh.new()
+			rsm.size = Vector3(2.05, 2.25, 0.08)
+			rshield.mesh = rsm
+			rshield.material_override = make_hologram_material(Color(1.0, 0.46, 0.08), 0.30)
+			rshield.position = Vector3(0.0, 1.35, -1.18)
+			root.add_child(rshield)
+			var rail_m := make_toon_material(Color(0.10, 0.12, 0.16), 0.65, 0.25, Color(1.0, 0.46, 0.08), 0.55, 0.0)
+			for ry in [-1.14, 1.14]:
+				_add_box(rshield, Vector3(2.10, 0.09, 0.14), Vector3(0.0, ry, 0.0), rail_m)
+		elif hunter_type == "boss_shield":
 			var shield := MeshInstance3D.new()
 			shield.name = "UVShieldMesh"
 			var sm := BoxMesh.new()

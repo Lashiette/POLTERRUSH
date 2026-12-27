@@ -39,12 +39,13 @@ var _fuse_target: PropItem = null
 var _reclaim_slowmo_timer: float = 0.0
 var _hand_reach: float = 0.0
 
-# === SUPERPOWER [Q] (Neural Hijack / Telekinesis Tornado / EMP Blackout from Black Market!) ===
+# === PERMANENT [Q] NEURAL HIJACK + DEDICATED [X] BLACK MARKET ULTIMATE ===
 var is_hijacking_robot: bool = false
 var hijack_timer: float = 0.0
-const HIJACK_DURATION: float = 4.2
+const HIJACK_DURATION: float = 4.5
 var hijack_cooldown: float = 0.0
-const HIJACK_COOLDOWN: float = 24.0
+const HIJACK_COOLDOWN: float = 18.0
+var ultimate_cooldown: float = 0.0
 var hijack_ammo: int = 0
 const HIJACK_MAX_AMMO: int = 8
 var _hijack_fire_cd: float = 0.0
@@ -317,6 +318,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("hijack_robot"):
 		_try_trigger_hijack_superpower()
 
+	if event.is_action_pressed("use_ultimate"):
+		_try_trigger_ultimate_power()
+
 	if event.is_action_pressed("air_slam"):
 		_try_start_air_slam()
 
@@ -364,6 +368,8 @@ func _physics_process(delta: float) -> void:
 		_gun_recoil_pitch = maxf(0.0, _gun_recoil_pitch - unscaled_delta * 2.2)
 	if not is_hijacking_robot and hijack_cooldown > 0.0:
 		hijack_cooldown = maxf(0.0, hijack_cooldown - unscaled_delta)
+	if ultimate_cooldown > 0.0:
+		ultimate_cooldown = maxf(0.0, ultimate_cooldown - unscaled_delta)
 	if dash_timer > 0.0:
 		dash_timer -= delta
 	if beyblade_timer > 0.0:
@@ -869,6 +875,7 @@ func on_glass_vampire_trigger() -> void:
 	slowmo_energy = max_slowmo_energy
 	flight_energy = max_flight_energy
 	hijack_cooldown = maxf(0.0, hijack_cooldown - 2.0)
+	ultimate_cooldown = maxf(0.0, ultimate_cooldown - 2.0)
 
 
 func _try_start_air_slam() -> void:
@@ -975,8 +982,9 @@ func _complete_fuse_snap(target: PropItem) -> void:
 		var cname := String(active_combo["name"])
 		GameManager.register_combo_discovery(cid, cname)
 		GameManager.add_damage(1500, "CHARGED COMBO FUSE: " + cname)
-		var cd_cut := 9.0 if GameManager.has_perk("combo_frenzy") else 6.0
+		var cd_cut := 8.0 if GameManager.has_perk("combo_frenzy") else 5.0
 		hijack_cooldown = maxf(0.0, hijack_cooldown - cd_cut)
+		ultimate_cooldown = maxf(0.0, ultimate_cooldown - cd_cut)
 		AudioFX.play_sfx("combo", 0.02, 3.0)
 		FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.7, 0), 5.5, Color(1.0, 0.86, 0.14))
 		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.9, 0), cname + " +$1,500 // [LMB]!", active_combo["color"], 102)
@@ -988,36 +996,69 @@ func _complete_fuse_snap(target: PropItem) -> void:
 	_emit_state()
 
 
-func _get_power_base_cd() -> float:
+func _get_hijack_base_cd() -> float:
+	return HIJACK_COOLDOWN * (0.65 if GameManager.has_perk("overclocked_q") else 1.0)
+
+
+func _get_ultimate_base_cd() -> float:
 	var pdata := GameManager.get_equipped_power_data()
-	var base := float(pdata.get("cd", HIJACK_COOLDOWN))
+	var base := float(pdata.get("cd", 18.0))
 	return base * (0.65 if GameManager.has_perk("overclocked_q") else 1.0)
 
 
-func _try_trigger_hijack_superpower() -> void:
+func _try_trigger_ultimate_power() -> void:
+	# DEDICATED [X] BLACK MARKET ULTIMATE (NEVER overwrites [Q] Neural Hijack!)
 	if _zip_active:
 		return
-	if is_hijacking_robot:
-		_end_robot_hijack(true)
-		return
-	if hijack_cooldown > 0.0:
+	var power_id := GameManager.equipped_power
+	if power_id.is_empty():
 		AudioFX.play_sfx("shield", 0.08, -2.0)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "POWER CHARGING: %.1fs" % hijack_cooldown, Color(1.0, 0.56, 0.14), 72)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "BUY [X] ULTIMATE IN SHOP [B]!", Color(1.0, 0.84, 0.14), 64)
+		return
+	if ultimate_cooldown > 0.0:
+		AudioFX.play_sfx("shield", 0.08, -2.0)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "[X] CHARGING: %.1fs" % ultimate_cooldown, Color(1.0, 0.56, 0.14), 64)
 		return
 
-	var power_id := GameManager.equipped_power
 	var overclock := 1.35 if GameManager.has_perk("overclocked_q") else 1.0
+	ultimate_cooldown = _get_ultimate_base_cd()
+
+	if power_id == "phantom_surge":
+		# [X] ULTIMATE 1: PHANTOM OVERCLOCK (Reflects all plasma bolts + refills Slow-Mo & +2 Prop Armor!)
+		var rad := 14.0 * overclock
+		var col := Color(1.0, 0.84, 0.14)
+		slowmo_energy = max_slowmo_energy
+		flight_energy = max_flight_energy
+		if not possessed_prop_type.is_empty():
+			prop_max_durability = maxi(prop_max_durability, prop_durability + 2)
+			prop_durability += 2
+		AudioFX.play_sfx("combo", 0.04, 2.8)
+		FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.7, 0), rad, col)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.0, 0), "PHANTOM OVERCLOCK!", col, 68)
+		_trigger_impact_juice(col, 0.36, 0.03)
+		for bolt in get_tree().get_nodes_in_group("enemy_bolts"):
+			if is_instance_valid(bolt) and bolt is Node3D and (bolt as Node3D).global_position.distance_to(global_position) <= rad:
+				if bolt.has_method("reflect_bolt"):
+					bolt.reflect_bolt(((bolt as Node3D).global_position - global_position).normalized())
+		for enemy in get_tree().get_nodes_in_group("enemies"):
+			if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= rad:
+				if enemy.has_method("apply_knockback"):
+					var out_d: Vector3 = (enemy.global_position - global_position).normalized() * 20.0 + Vector3(0, 8.0, 0)
+					enemy.apply_knockback(out_d)
+				if enemy.has_method("apply_stun"):
+					enemy.apply_stun(2.5, "KNOCKED BACK")
+		_emit_state()
+		return
 
 	if power_id == "tornado":
-		# SUPERPOWER 2: TELEKINESIS TORNADO (14m gravity vortex!)
-		hijack_cooldown = _get_power_base_cd()
+		# [X] ULTIMATE 2: TELEKINESIS TORNADO (14m gravity vortex!)
 		var rad := 14.0 * overclock
 		var col := Color(0.14, 0.96, 1.0)
 		AudioFX.play_sfx("combo", 0.04, 3.0)
 		AudioFX.play_sfx("whoosh", 0.05, 3.0)
 		FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.5, 0), rad, col)
 		FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 2.2, 0), rad * 0.8, Color(0.55, 0.98, 1.0))
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.1, 0), "TELEKINESIS TORNADO!", col, 108)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.1, 0), "TELEKINESIS TORNADO!", col, 68)
 		_trigger_impact_juice(col, 0.50, 0.04)
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= rad:
@@ -1036,25 +1077,24 @@ func _try_trigger_hijack_superpower() -> void:
 		return
 
 	if power_id == "emp_blackout":
-		# SUPERPOWER 3: EMP BLACKOUT (22m floor-wide EMP shockwave!)
-		hijack_cooldown = _get_power_base_cd()
+		# [X] ULTIMATE 3: EMP BLACKOUT (22m floor-wide EMP shatters ALL Riot/Boss Shields + fries drones!)
 		var rad := 22.0 * overclock
 		var kill_r := 11.0 * overclock
 		var col := Color(0.74, 0.34, 1.0)
 		AudioFX.play_sfx("zap", 0.04, 3.2)
 		AudioFX.play_sfx("explosion", 0.08, 1.8)
 		FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 1.0, 0), rad, col)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.1, 0), "EMP BLACKOUT!", col, 108)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.1, 0), "EMP BLACKOUT!", col, 68)
 		_trigger_impact_juice(col, 0.48, 0.045)
 		for enemy in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(enemy):
 				continue
 			var d: float = enemy.global_position.distance_to(global_position)
+			if d <= rad and enemy.has_method("shatter_shield"):
+				enemy.shatter_shield(5.0 * overclock)
 			if d <= kill_r and enemy.has_method("take_lethal_hit"):
 				var out_d: Vector3 = (enemy.global_position - global_position).normalized() + Vector3(0, 0.5, 0)
 				enemy.take_lethal_hit(out_d.normalized() * 24.0, "EMP BLACKOUT", 130.0, true, global_position)
-			elif d <= rad and enemy.has_method("apply_stun"):
-				enemy.apply_stun(5.0 * overclock, "EMP BLACKOUT [5s]")
 		for glass in get_tree().get_nodes_in_group("glass"):
 			if is_instance_valid(glass) and glass.global_position.distance_to(global_position) <= 14.0:
 				if glass.has_method("shatter"):
@@ -1062,7 +1102,19 @@ func _try_trigger_hijack_superpower() -> void:
 		_emit_state()
 		return
 
-	# SUPERPOWER 1 (Default): NEURAL HIJACK
+
+func _try_trigger_hijack_superpower() -> void:
+	# PERMANENT [Q] SIGNATURE ABILITY: NEURAL HIJACK (ALWAYS AVAILABLE — NEVER OVERWRITTEN!)
+	if _zip_active:
+		return
+	if is_hijacking_robot:
+		_end_robot_hijack(true)
+		return
+	if hijack_cooldown > 0.0:
+		AudioFX.play_sfx("shield", 0.08, -2.0)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "[Q] HIJACK CHARGING: %.1fs" % hijack_cooldown, Color(1.0, 0.44, 0.22), 64)
+		return
+
 	var target_bot: GhostHunter = _targeted_robot if (_targeted_robot != null and is_instance_valid(_targeted_robot) and _targeted_robot.can_be_hijacked()) else null
 	if target_bot == null:
 		var cam := _get_current_view_camera()
@@ -1086,7 +1138,7 @@ func _try_trigger_hijack_superpower() -> void:
 		return
 
 	is_slowmo_holding = false
-	hijack_cooldown = _get_power_base_cd()
+	hijack_cooldown = _get_hijack_base_cd()
 	_begin_zip_into_robot(target_bot)
 
 
@@ -1312,40 +1364,48 @@ func _trigger_primary_action() -> void:
 			_throw_current_prop()
 			action_cooldown = 0.32
 		"tv", "radio":
-			# EMP STUN PULSE: 11.5m expanding cyan ring stuns bots & disables Boss UV Shield!
-			var rad := 12.0 if possessed_prop_type == "radio" else 11.0
+			# [EMP] SHIELD BREAKER PULSE: Shatters ALL Riot/Boss Shields in 12.5m + disables Laser Gates!
+			var rad := 13.0 if possessed_prop_type == "radio" else 12.0
 			AudioFX.play_sfx("zap", 0.06, 2.4)
 			FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.7, 0), rad, pcol)
-			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.6, 0), String(pdata["onomatopoeia"]), pcol, 92)
+			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.6, 0), String(pdata["onomatopoeia"]), pcol, 66)
 			for enemy in get_tree().get_nodes_in_group("enemies"):
 				if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= rad:
-					if enemy.has_method("apply_stun"):
-						enemy.apply_stun(3.5, "EMP STUN [3.5s]")
+					if enemy.has_method("shatter_shield"):
+						enemy.shatter_shield(4.0)
+					elif enemy.has_method("apply_stun"):
+						enemy.apply_stun(3.8, "EMP STUN [3.8s]")
 			for glass in get_tree().get_nodes_in_group("glass"):
-				if is_instance_valid(glass) and glass.global_position.distance_to(global_position) <= rad * 0.75:
+				if is_instance_valid(glass) and glass.global_position.distance_to(global_position) <= rad * 0.85:
 					if glass.has_method("shatter"):
 						glass.shatter(global_position, aim_dir)
 			_trigger_impact_juice(pcol, 0.26, 0.025)
 			action_cooldown = 0.85
 		"floor_lamp":
-			# FLASHBANG: Blinds all robots in 12m for 4.0s + tactical backflip escape!
+			# [EMP] FLASHBANG: Shatters Riot Shields & blinds all robots in 12.5m for 4.0s + tactical backflip escape!
 			AudioFX.play_sfx("zap", 0.08, 2.4)
-			FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.9, 0), 12.0, pcol)
-			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "FLASHBANG!", pcol, 96)
+			FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.9, 0), 12.5, pcol)
+			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "FLASHBANG!", pcol, 66)
 			for enemy in get_tree().get_nodes_in_group("enemies"):
-				if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= 12.0:
-					if enemy.has_method("apply_stun"):
+				if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= 12.5:
+					if enemy.has_method("shatter_shield"):
+						enemy.shatter_shield(4.0)
+					elif enemy.has_method("apply_stun"):
 						enemy.apply_stun(4.0, "BLINDED [4s]")
 			velocity = -aim_dir * 11.0 + Vector3(0, 7.5, 0)
 			_trigger_impact_juice(Color(1.0, 0.96, 0.55), 0.30, 0.03)
 			action_cooldown = 0.90
 		"speaker":
-			# BASS YEET WAVE: Massive 11.5m sonic knockback flings bots & props into glass!
+			# [BLAST] BASS YEET WAVE: Massive 12m sonic wave flings bots AND deflects incoming plasma bolts!
 			AudioFX.play_sfx("explosion", 0.08, 2.2)
-			FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.7, 0), 11.5, pcol)
-			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "BASS DROP!", pcol, 98)
+			FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.7, 0), 12.0, pcol)
+			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "BASS DROP!", pcol, 68)
+			for bolt in get_tree().get_nodes_in_group("enemy_bolts"):
+				if is_instance_valid(bolt) and bolt is Node3D and (bolt as Node3D).global_position.distance_to(global_position) <= 12.0:
+					if bolt.has_method("reflect_bolt"):
+						bolt.reflect_bolt(aim_dir)
 			for enemy in get_tree().get_nodes_in_group("enemies"):
-				if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= 11.5:
+				if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= 12.0:
 					var out_v: Vector3 = (enemy.global_position - global_position).normalized()
 					if enemy.global_position.distance_to(global_position) <= 5.5 and enemy.has_method("take_lethal_hit"):
 						enemy.take_lethal_hit((out_v + Vector3(0, 0.45, 0)).normalized() * 32.0, "Štúdiový reproduktor", 112.0, false, global_position)
@@ -1354,22 +1414,24 @@ func _trigger_primary_action() -> void:
 						if enemy.has_method("apply_stun"):
 							enemy.apply_stun(1.8, "BASS YEET!")
 			for prop in get_tree().get_nodes_in_group("props"):
-				if is_instance_valid(prop) and prop is RigidBody3D and prop.global_position.distance_to(global_position) <= 11.5:
+				if is_instance_valid(prop) and prop is RigidBody3D and prop.global_position.distance_to(global_position) <= 12.0:
 					var out_p: Vector3 = (prop.global_position - global_position).normalized() + Vector3(0, 0.5, 0)
 					(prop as RigidBody3D).linear_velocity = out_p.normalized() * 24.0
 			for glass in get_tree().get_nodes_in_group("glass"):
-				if is_instance_valid(glass) and glass.global_position.distance_to(global_position) <= 11.5:
+				if is_instance_valid(glass) and glass.global_position.distance_to(global_position) <= 12.0:
 					if glass.has_method("shatter"):
 						glass.shatter(global_position, (glass.global_position - global_position).normalized())
 			_trigger_impact_juice(pcol, 0.36, 0.035)
 			action_cooldown = 0.85
 		"microwave":
-			# DING! GRAVITY IMPLOSION: Pulls nearby bots/props inward then slams them!
+			# [EMP] DING! GRAVITY IMPLOSION: Shatters Riot Shields + pulls & slams nearby bots!
 			AudioFX.play_sfx("ding", 0.04, 2.8)
-			FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.8, 0), 9.0, pcol)
-			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "DING!", pcol, 98)
+			FxSpawner.spawn_shockwave_ring(get_tree().current_scene, global_position + Vector3(0, 0.8, 0), 9.5, pcol)
+			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.7, 0), "DING!", pcol, 68)
 			for enemy in get_tree().get_nodes_in_group("enemies"):
-				if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= 9.0:
+				if is_instance_valid(enemy) and enemy.global_position.distance_to(global_position) <= 9.5:
+					if enemy.has_method("shatter_shield"):
+						enemy.shatter_shield(2.8)
 					if enemy.global_position.distance_to(global_position) <= 4.5 and enemy.has_method("take_lethal_hit"):
 						var out_v: Vector3 = (enemy.global_position - global_position).normalized() + Vector3(0, 0.6, 0)
 						enemy.take_lethal_hit(out_v.normalized() * 26.0, "Mikrovlnka (DING!)", 96.0, false, global_position)
@@ -1440,6 +1502,41 @@ func _trigger_impact_juice(flash_color: Color, shake: float, hitstop: float) -> 
 	_screen_shake = maxf(_screen_shake, shake)
 	_hitstop_timer = maxf(_hitstop_timer, hitstop)
 	emit_signal("impact_flash", flash_color)
+
+
+func take_projectile_hit(bolt_dir: Vector3, dmg_pips: int, reason: String) -> bool:
+	# Returns TRUE if a [TANK] prop deflected the plasma bolt straight back at the robot!
+	if is_dead or invuln_timer > 0.0 or _zip_active or GameManager.is_floor_complete:
+		return false
+	if is_overload or beyblade_timer > 0.0:
+		AudioFX.play_sfx("shield", 0.06, 1.8)
+		return true
+
+	# [TANK] Class Props (Sofa, Washer, Water Cooler, Metal Bin) deflect bolts while dashing, and shrug off knockback!
+	if not possessed_prop_type.is_empty():
+		var role := String(ComboSystem.get_prop(possessed_prop_type).get("role", ""))
+		if role == "TANK" and dash_timer > 0.0:
+			AudioFX.play_sfx("shield", 0.04, 2.2)
+			AudioFX.play_sfx("zap", 0.06, 1.5)
+			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.6, 0), "TANK DEFLECT!", Color(0.18, 0.96, 1.0), 66)
+			_trigger_impact_juice(Color(0.18, 0.96, 1.0), 0.16, 0.02)
+			return true
+
+		# Apply multi-pip damage (e.g. Heavy Sniper strips 2 armor pips!)
+		if prop_durability > dmg_pips:
+			prop_durability -= dmg_pips
+			invuln_timer = 0.45
+			if role != "TANK":
+				velocity = (bolt_dir + Vector3(0, 0.35, 0)).normalized() * 9.5
+			AudioFX.play_sfx("shield", 0.08, 1.5)
+			FxSpawner.spawn_puff(get_tree().current_scene, global_position + Vector3(0, 0.9, 0), Color(1.0, 0.72, 0.16), 5, 0.65)
+			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 1.6, 0), ("TANK BLOCK %d/%d" if role == "TANK" else "ARMOR %d/%d") % [prop_durability, prop_max_durability], Color(1.0, 0.80, 0.18), 62)
+			_trigger_impact_juice(Color(1.0, 0.56, 0.14), 0.24, 0.02)
+			_emit_state()
+			return false
+
+	take_enemy_hit(reason, bolt_dir)
+	return false
 
 
 func take_enemy_hit(reason: String, knockback_dir: Vector3) -> void:
@@ -1773,12 +1870,17 @@ func get_minimap_data() -> Dictionary:
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(node) and node is GhostHunter:
 			var gh := node as GhostHunter
-			enemies_out.append({"pos": gh.global_position, "is_boss": gh.is_boss})
+			enemies_out.append({"pos": gh.global_position, "is_boss": gh.is_boss, "is_riot": gh.hunter_type == "riot" and gh.shield_active})
 
 	var hazards_out: Array[Vector3] = []
 	for node in get_tree().get_nodes_in_group("hazards"):
 		if is_instance_valid(node) and node is Node3D:
 			hazards_out.append((node as Node3D).global_position)
+
+	var vents_out: Array[Vector3] = []
+	for node in get_tree().get_nodes_in_group("jump_vents"):
+		if is_instance_valid(node) and node is Node3D:
+			vents_out.append((node as Node3D).global_position)
 
 	var objective: Dictionary = {}
 	var elevs := get_tree().get_nodes_in_group("elevator_portal")
@@ -1811,13 +1913,16 @@ func get_minimap_data() -> Dictionary:
 		"props": props_out,
 		"enemies": enemies_out,
 		"hazards": hazards_out,
+		"vents": vents_out,
 		"objective": objective,
 	}
 
 
 func get_hud_state() -> Dictionary:
 	var pwr := GameManager.get_equipped_power_data()
-	var base_cd := _get_power_base_cd()
+	var hijack_cd_base := _get_hijack_base_cd()
+	var ult_cd_base := _get_ultimate_base_cd()
+	var has_ult := not pwr.is_empty()
 	var max_ammo_cur := int(round(float(HIJACK_MAX_AMMO) * (1.35 if GameManager.has_perk("overclocked_q") else 1.0)))
 	var max_dur_hij := HIJACK_DURATION * (1.35 if GameManager.has_perk("overclocked_q") else 1.0)
 
@@ -1887,8 +1992,8 @@ func get_hud_state() -> Dictionary:
 		"e_tag": e_tag,
 		"e_desc": e_desc,
 		"e_gold": e_gold,
-		"q_name": String(pwr["name"]),
-		"q_col": pwr["col"],
+		"q_name": "NEURAL HIJACK",
+		"q_col": Color(1.0, 0.24, 0.20),
 		"is_hijacking": is_hijacking_robot,
 		"hijack_timer": hijack_timer,
 		"hijack_ratio": hijack_timer / maxf(max_dur_hij, 0.1),
@@ -1896,7 +2001,14 @@ func get_hud_state() -> Dictionary:
 		"hijack_max_ammo": max_ammo_cur,
 		"hijack_cooldown": hijack_cooldown,
 		"hijack_ready": (hijack_cooldown <= 0.0) and (not is_hijacking_robot),
-		"hijack_charge_ratio": 1.0 - (hijack_cooldown / maxf(base_cd, 0.1)),
+		"hijack_charge_ratio": 1.0 - (hijack_cooldown / maxf(hijack_cd_base, 0.1)),
+		"has_ult": has_ult,
+		"x_name": String(pwr.get("name", "SHOP [B]")),
+		"x_col": pwr.get("col", Color(0.55, 0.62, 0.72)),
+		"ult_cooldown": ultimate_cooldown,
+		"ult_ready": has_ult and (ultimate_cooldown <= 0.0),
+		"ult_charge_ratio": 1.0 - (ultimate_cooldown / maxf(ult_cd_base, 0.1)) if has_ult else 0.0,
+		"prop_role": String(ComboSystem.get_prop(possessed_prop_type).get("role", "")) if not possessed_prop_type.is_empty() else "",
 		"can_air_slam": (not is_on_floor()) and (_air_time >= 0.14) and (not is_hijacking_robot) and (not is_air_slamming),
 		"fuse_charging": _fuse_charging,
 		"fuse_ratio": clampf(_fuse_charge_time / FUSE_CHARGE_DURATION, 0.0, 1.0),

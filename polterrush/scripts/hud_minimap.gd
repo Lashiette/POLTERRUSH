@@ -109,7 +109,7 @@ func _draw() -> void:
 		var p2 := _world_to_radar(Vector3(float(seg[2]), 0.0, float(seg[3])), p_pos, cos_y, sin_y)
 		_draw_clipped_segment(center, p1, p2, RADAR_RADIUS - 2.0, wall_col, 1.5)
 
-	# 3) Interactive Room Traps / Volatile Cores (Small Orange Triangles)
+	# 3) Interactive Room Traps / Volatile Cores (Orange Triangles) & Kinetic Jump-Vents (Cyan Up-Chevrons!)
 	var hazards: Array = _data.get("hazards", [])
 	for hz in hazards:
 		var hp: Vector3 = hz
@@ -117,7 +117,16 @@ func _draw() -> void:
 		if rel.length() <= RADAR_RADIUS - 4.0:
 			var pt := center + rel
 			var tri := PackedVector2Array([pt + Vector2(0, -4.0), pt + Vector2(-3.8, 3.2), pt + Vector2(3.8, 3.2)])
-			draw_colored_polygon(tri, Color(1.0, 0.54, 0.12, 0.80))
+			draw_colored_polygon(tri, Color(1.0, 0.54, 0.12, 0.82))
+
+	var vents: Array = _data.get("vents", [])
+	for vn in vents:
+		var vp: Vector3 = vn
+		var rel := _world_to_radar(vp, p_pos, cos_y, sin_y)
+		if rel.length() <= RADAR_RADIUS - 5.0:
+			var pt := center + rel
+			draw_polyline(PackedVector2Array([pt + Vector2(-3.8, 2.0), pt + Vector2(0, -2.5), pt + Vector2(3.8, 2.0)]), Color(0.14, 0.96, 1.0, 0.90), 1.6, true)
+			draw_polyline(PackedVector2Array([pt + Vector2(-3.0, 5.0), pt + Vector2(0, 1.0), pt + Vector2(3.0, 5.0)]), Color(0.14, 0.96, 1.0, 0.65), 1.4, true)
 
 	# 4) Props: Dim normal props when hunting a combo; make COMBO PARTNERS pulse BRIGHT GOLD!
 	var props: Array = _data.get("props", [])
@@ -154,8 +163,11 @@ func _draw() -> void:
 			])
 			draw_colored_polygon(dia, Color(1.0, 0.34, 0.08, 0.96))
 			draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color(1.0, 0.92, 0.55), 1.4, true)
+		elif bool(en.get("is_riot", false)):
+			draw_circle(pt, 3.6, Color(1.0, 0.22, 0.20, 0.94))
+			draw_arc(pt, 5.4, 0.0, TAU, 14, Color(1.0, 0.56, 0.12, 0.95), 1.6, true)
 		else:
-			draw_circle(pt, 3.6, Color(1.0, 0.18, 0.22, 0.92))
+			draw_circle(pt, 3.4, Color(1.0, 0.18, 0.22, 0.92))
 		_draw_elevation_tick(pt, wp.y - p_pos.y, Color(1.0, 0.45, 0.32))
 
 	# 6) Soul Vault / Open Elevator Objective Marker (Clamped to rim if far!)

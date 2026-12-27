@@ -184,9 +184,12 @@ func _on_body_entered(body: Node) -> void:
 		if not armed_combo_id.is_empty() or prop_type == "gas_canister" or GameManager.has_perk("volatile_props"):
 			detonate_combo(body.global_position)
 		else:
+			# Thrown [EMP] props (Laptop, TV, Radio, Floor Lamp, Microwave) shatter Riot/Boss Shields on direct hit!
+			if String(data.get("role", "")) == "EMP" and body.has_method("shatter_shield"):
+				body.shatter_shield(3.5)
 			AudioFX.play_sfx(String(data["sfx"]))
-			ComicPopup.spawn(get_tree().current_scene, body.global_position + Vector3(0, 1.4, 0), String(data["onomatopoeia"]), data["color"], 92)
-			body.take_lethal_hit(linear_velocity.normalized() * maxf(speed * 0.9, 18.0), String(data["name"]), speed_kmh, false, global_position)
+			ComicPopup.spawn(get_tree().current_scene, body.global_position + Vector3(0, 1.4, 0), String(data["onomatopoeia"]), data["color"], 64)
+			body.take_lethal_hit(linear_velocity.normalized() * maxf(speed * 0.9, 18.0), String(data["name"]), speed_kmh, String(data.get("role", "")) == "EMP", global_position)
 			shatter_prop()
 		return
 

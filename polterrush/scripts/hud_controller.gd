@@ -38,6 +38,14 @@ var _boss_hp_bar: ProgressBar
 var _onboard_panel: PanelContainer
 var _onboard_label: Label
 
+# Pulsing Top "COMBO ARMED" Live Explainer Banner + Crosshair Combo Callout!
+var _armed_combo_panel: PanelContainer
+var _armed_combo_title: Label
+var _armed_combo_hint: Label
+var _crosshair_combo_lbl: Label
+var _crosshair_brackets: Array[ColorRect] = []
+var _hud_pulse_t: float = 0.0
+
 var _crosshair: Control
 var _target_hint: Label
 var _slowmo_fill: ColorRect
@@ -173,6 +181,8 @@ func _process(delta: float) -> void:
 
 		# Live 3-Slot Action Dock Refresh (zero confusion about what LMB / E / Q / C do!)
 		_refresh_action_dock(st)
+		_hud_pulse_t += unscaled_delta
+		_refresh_armed_combo_callout(st)
 
 		var hijacking := bool(st["is_hijacking"])
 		var h_ammo := int(st.get("hijack_ammo", 0))
@@ -274,6 +284,43 @@ func _refresh_action_dock(st: Dictionary) -> void:
 
 	# Air Slam contextual indicator (ONLY visible while airborne!)
 	_air_slam_pill.visible = bool(st.get("can_air_slam", false))
+
+
+func _refresh_armed_combo_callout(st: Dictionary) -> void:
+	var cname := String(st.get("combo_name", ""))
+	var active := (not cname.is_empty()) and (not bool(st.get("is_hijacking", false))) and (not _cinema_active) and (not GameManager.is_floor_complete)
+	_armed_combo_panel.visible = active
+	_crosshair_combo_lbl.visible = active
+	for br in _crosshair_brackets:
+		br.visible = active
+	if not active:
+		return
+
+	var col: Color = st.get("combo_color", Color(1.0, 0.86, 0.14))
+	var pulse := 0.55 + 0.45 * sin(_hud_pulse_t * 7.5)
+	var pair_s := String(st.get("combo_pair", ""))
+	var hint_s := String(st.get("combo_hud_hint", String(st.get("combo_desc", ""))))
+	var ret_s := String(st.get("combo_reticle", "[LMB] FIRE COMBO"))
+
+	# Auto-offset cleanly below Boss Health Bar or Onboarding Banner so ZERO HUD elements ever collide!
+	var top_y := 72.0 if (_boss_box.visible or _onboard_panel.visible) else 18.0
+	_armed_combo_panel.offset_top = top_y
+	_armed_combo_panel.offset_bottom = top_y + 62.0
+
+	var sb := _armed_combo_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb != null:
+		sb.border_color = col.lerp(Color.WHITE, pulse * 0.42)
+		sb.bg_color = Color(0.03, 0.04, 0.08, 0.88).lerp(Color(col.r * 0.18, col.g * 0.18, col.b * 0.18, 0.90), pulse * 0.45)
+
+	_armed_combo_title.text = "COMBO ARMED  //  %s   [%s]" % [cname, pair_s]
+	_armed_combo_title.add_theme_color_override("font_color", col.lerp(Color.WHITE, pulse * 0.35))
+	_armed_combo_hint.text = hint_s
+
+	_crosshair_combo_lbl.text = ret_s
+	_crosshair_combo_lbl.add_theme_color_override("font_color", col.lerp(Color.WHITE, pulse * 0.30))
+	var bcol := Color(col.r, col.g, col.b, 0.55 + pulse * 0.40)
+	for br in _crosshair_brackets:
+		br.color = bcol
 
 
 func _set_card_border(panel: PanelContainer, col: Color) -> void:
@@ -412,6 +459,39 @@ func _build_hud() -> void:
 	_boss_box.add_child(_boss_name_lbl)
 	_boss_box.add_child(_boss_hp_bar)
 
+	# TOP-CENTER PULSING "COMBO ARMED" LIVE CALLOUT BANNER (Always shows EXACT combo effect!)
+	_armed_combo_panel = PanelContainer.new()
+	_armed_combo_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_armed_combo_panel.offset_left = -335
+	_armed_combo_panel.offset_right = 335
+	_armed_combo_panel.offset_top = 18
+	_armed_combo_panel.offset_bottom = 80
+	_armed_combo_panel.visible = false
+	var ac_sb := StyleBoxFlat.new()
+	ac_sb.bg_color = Color(0.03, 0.05, 0.10, 0.90)
+	ac_sb.border_color = Color(1.0, 0.86, 0.14)
+	ac_sb.border_width_top = 3
+	ac_sb.border_width_bottom = 2
+	ac_sb.border_width_left = 2
+	ac_sb.border_width_right = 2
+	ac_sb.set_corner_radius_all(5)
+	ac_sb.content_margin_left = 14
+	ac_sb.content_margin_right = 14
+	ac_sb.content_margin_top = 6
+	ac_sb.content_margin_bottom = 6
+	_armed_combo_panel.add_theme_stylebox_override("panel", ac_sb)
+	add_child(_armed_combo_panel)
+
+	var ac_vb := VBoxContainer.new()
+	ac_vb.add_theme_constant_override("separation", 2)
+	_armed_combo_panel.add_child(ac_vb)
+	_armed_combo_title = _make_label("COMBO ARMED", 16, Color(1.0, 0.88, 0.16), Color.BLACK)
+	_armed_combo_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_armed_combo_hint = _make_label("", 13, Color(0.95, 0.98, 1.0), Color.BLACK)
+	_armed_combo_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ac_vb.add_child(_armed_combo_title)
+	ac_vb.add_child(_armed_combo_hint)
+
 	# TOP-RIGHT INSURANCE & RANK
 	var tr := VBoxContainer.new()
 	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -447,6 +527,28 @@ func _build_hud() -> void:
 	dot.size = Vector2(5, 5)
 	dot.position = Vector2(-2.5, -2.5)
 	_crosshair.add_child(dot)
+
+	# Glowing outer crosshair corner brackets + live combo callout pill when a Forbidden Combo is ARMED!
+	for bspec in [
+		{"pos": Vector2(-14, -14), "sz": Vector2(7, 2)}, {"pos": Vector2(-14, -14), "sz": Vector2(2, 7)},
+		{"pos": Vector2(7, -14),   "sz": Vector2(7, 2)}, {"pos": Vector2(12, -14),  "sz": Vector2(2, 7)},
+		{"pos": Vector2(-14, 12),  "sz": Vector2(7, 2)}, {"pos": Vector2(-14, 7),   "sz": Vector2(2, 7)},
+		{"pos": Vector2(7, 12),    "sz": Vector2(7, 2)}, {"pos": Vector2(12, 7),    "sz": Vector2(2, 7)},
+	]:
+		var br := ColorRect.new()
+		br.position = bspec["pos"]
+		br.size = bspec["sz"]
+		br.color = Color(1.0, 0.86, 0.14, 0.9)
+		br.visible = false
+		_crosshair.add_child(br)
+		_crosshair_brackets.append(br)
+
+	_crosshair_combo_lbl = _make_label("", 13, Color(1.0, 0.88, 0.16), Color(0.02, 0.03, 0.06))
+	_crosshair_combo_lbl.position = Vector2(-150, -44)
+	_crosshair_combo_lbl.size = Vector2(300, 22)
+	_crosshair_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_crosshair_combo_lbl.visible = false
+	_crosshair.add_child(_crosshair_combo_lbl)
 
 	# Razor-thin 4px micro-bars beneath crosshair (never bloated by ProgressBar theme min-height!)
 	var sm_bg := ColorRect.new()

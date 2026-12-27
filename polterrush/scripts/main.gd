@@ -281,7 +281,7 @@ func _start_sector(sector_num: int, keep_progress: bool) -> void:
 	var enemy_count := _arena.build_sector(sector_num)
 
 	_player = PlayerController.new()
-	_player.position = Vector3(0.0, 0.4, 22.0)
+	_player.position = Vector3(0.0, 0.4, 30.0)
 	add_child(_player)
 
 	_hud = HudController.new()

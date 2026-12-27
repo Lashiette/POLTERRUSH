@@ -314,6 +314,67 @@ static func pose_human_skeleton(root_node: Node, style: String = "relaxed") -> v
 		_aim_bone_dir(skel, "LowerArm.R", "Hand.R",     skel_inv * Vector3(-0.08, -0.96, 0.24))
 
 
+static func animate_human_pose(root_node: Node, style: String, t: float, head_yaw_deg: float = 0.0) -> void:
+	# Real-time procedural human acting on Suit.glb (typing, head turn, shocked recoil, soul extraction)!
+	var skel: Skeleton3D = null
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var c: Node = stack.pop_back()
+		if c is Skeleton3D:
+			skel = c as Skeleton3D
+			break
+		for ch in c.get_children():
+			stack.append(ch)
+	if skel == null:
+		return
+
+	skel.reset_bone_poses()
+	var skel_inv := _get_relative_basis(skel, root_node).inverse()
+	var breath := sin(t * 2.6) * 0.035
+
+	# Clean horizontal head look / turn around Head bone's local spine axis (+Y)!
+	var head_idx := skel.find_bone("Head")
+	if head_idx >= 0 and absf(head_yaw_deg) > 0.5:
+		var rest_q := skel.get_bone_rest(head_idx).basis.get_rotation_quaternion()
+		var q_turn := Quaternion(Vector3.UP, deg_to_rad(head_yaw_deg))
+		skel.set_bone_pose_rotation(head_idx, (rest_q * q_turn).normalized())
+		skel.force_update_all_bone_transforms()
+
+	if style == "typing":
+		# Active rhythmic keyboard typing + breathing!
+		var tl := sin(t * 11.0) * 0.14
+		var tr := sin(t * 11.0 + PI) * 0.14
+		_aim_bone_dir(skel, "UpperArm.L", "LowerArm.L", skel_inv * Vector3(0.18, -0.84 + breath, 0.48))
+		_aim_bone_dir(skel, "LowerArm.L", "Hand.L",     skel_inv * Vector3(-0.14, -0.18 + tl, 0.96))
+		_aim_bone_dir(skel, "UpperArm.R", "LowerArm.R", skel_inv * Vector3(-0.18, -0.84 + breath, 0.48))
+		_aim_bone_dir(skel, "LowerArm.R", "Hand.R",     skel_inv * Vector3(0.14, -0.18 + tr, 0.96))
+	elif style == "alert_stand":
+		# Tense standing disbelief looking at the red debt terminal
+		_aim_bone_dir(skel, "UpperArm.L", "LowerArm.L", skel_inv * Vector3(0.22, -0.92 + breath, 0.25))
+		_aim_bone_dir(skel, "LowerArm.L", "Hand.L",     skel_inv * Vector3(0.12, -0.58 + breath, 0.78))
+		_aim_bone_dir(skel, "UpperArm.R", "LowerArm.R", skel_inv * Vector3(-0.20, -0.96 + breath, 0.12))
+		_aim_bone_dir(skel, "LowerArm.R", "Hand.R",     skel_inv * Vector3(-0.12, -0.88, 0.42))
+	elif style == "shocked_recoil":
+		# Hands thrown up defensively trembling in front of breaching B.O.O. robots!
+		var trem := sin(t * 20.0) * 0.05
+		_aim_bone_dir(skel, "UpperArm.L", "LowerArm.L", skel_inv * Vector3(0.36, -0.45 + trem, 0.80))
+		_aim_bone_dir(skel, "LowerArm.L", "Hand.L",     skel_inv * Vector3(0.18,  0.52 - trem, 0.82))
+		_aim_bone_dir(skel, "UpperArm.R", "LowerArm.R", skel_inv * Vector3(-0.36, -0.45 - trem, 0.80))
+		_aim_bone_dir(skel, "LowerArm.R", "Hand.R",     skel_inv * Vector3(-0.18,  0.52 + trem, 0.82))
+	elif style == "soul_ripped":
+		# Suspended mid-air as the B.O.O. extraction beam tears his soul out of his chest!
+		var pulse := sin(t * 16.0) * 0.08
+		_aim_bone_dir(skel, "UpperArm.L", "LowerArm.L", skel_inv * Vector3(0.76, -0.48 + pulse, -0.35))
+		_aim_bone_dir(skel, "LowerArm.L", "Hand.L",     skel_inv * Vector3(0.84, -0.35, -0.42))
+		_aim_bone_dir(skel, "UpperArm.R", "LowerArm.R", skel_inv * Vector3(-0.76, -0.48 - pulse, -0.35))
+		_aim_bone_dir(skel, "LowerArm.R", "Hand.R",     skel_inv * Vector3(-0.84, -0.35, -0.42))
+	else:
+		_aim_bone_dir(skel, "UpperArm.L", "LowerArm.L", skel_inv * Vector3(0.16, -0.98, 0.04))
+		_aim_bone_dir(skel, "LowerArm.L", "Hand.L",     skel_inv * Vector3(0.08, -0.96, 0.24))
+		_aim_bone_dir(skel, "UpperArm.R", "LowerArm.R", skel_inv * Vector3(-0.16, -0.98, 0.04))
+		_aim_bone_dir(skel, "LowerArm.R", "Hand.R",     skel_inv * Vector3(-0.08, -0.96, 0.24))
+
+
 static func _aim_bone_dir(skel: Skeleton3D, bone_name: String, child_name: String, target_skel_dir: Vector3) -> void:
 	var idx := skel.find_bone(bone_name)
 	var cidx := skel.find_bone(child_name)

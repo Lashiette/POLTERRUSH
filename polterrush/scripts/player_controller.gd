@@ -1805,6 +1805,10 @@ func get_hud_state() -> Dictionary:
 				e_tag = "COMBO PARTNER:"
 				e_desc = "Look for " + " / ".join(pnames)
 
+	var combo_pair_str := ""
+	if not active_combo.is_empty() and not possessed_prop_type.is_empty() and not fused_prop_type.is_empty():
+		combo_pair_str = "%s + %s" % [String(ComboSystem.get_prop(possessed_prop_type)["short"]), String(ComboSystem.get_prop(fused_prop_type)["short"])]
+
 	return {
 		"prop": possessed_prop_type,
 		"fused": fused_prop_type,
@@ -1812,6 +1816,10 @@ func get_hud_state() -> Dictionary:
 		"max_durability": prop_max_durability,
 		"combo_name": String(active_combo.get("name", "")),
 		"combo_desc": String(active_combo.get("desc", "")),
+		"combo_hud_hint": String(active_combo.get("hud_hint", "")),
+		"combo_reticle": String(active_combo.get("reticle_tag", "")),
+		"combo_color": active_combo.get("color", Color(1.0, 0.86, 0.14)),
+		"combo_pair": combo_pair_str,
 		"lmb_tag": lmb_tag,
 		"lmb_desc": lmb_desc,
 		"lmb_col": lmb_col,

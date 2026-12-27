@@ -1,6 +1,16 @@
 class_name OfficeArena
 extends Node3D
 
+# POLTERRUSH v1.0 — 76m x 146m 3-Tier World-Built B.O.O. Skyscraper Fortress!
+# 7 Genuinely Walled & Interconnected Zones + Flanking Catwalks + B.O.O. Lore Gallery + Interactive Traps:
+#   Zone 1: Intake Lobby & Security Checkpoint (z=+34..+15, y=0)
+#   Zone 2: Enclosed Glass Executive Boardroom (West Front, x=-37.5..-14.5, z=+15..-18)
+#   Zone 3: Enclosed Cold-Aisle Server Data Center (East Front, x=+14.5..+37.5, z=+15..-18)
+#   Zone 4: B.O.O. Confiscation Vault & Interrogation Wing (West Rear, x=-37.5..-14.5, z=-18..-54)
+#   Zone 5: Archive Logistics & Storage Bay (East Rear, x=+14.5..+37.5, z=-18..-54)
+#   Zone 6: Tier 2 Director's Suite (West), Cyber-Cafeteria (East) & Upper Flanking Catwalks (y=5.6 / y=8.4)
+#   Zone 7: Tier 3 Grand Penthouse Boss Arena, Soul Vault & Extraction Elevator (z=-70..-112, y=11.2)
+
 static var _arch_wall_shader: Shader = null
 static var _office_floor_shader: Shader = null
 static var _rain_window_shader: Shader = null
@@ -15,9 +25,10 @@ var soul_vault: SoulVault = null
 var elevator_portal: ElevatorPortal = null
 var market_terminal: BlackMarketTerminal = null
 
-const FLOOR_2_Y: float = 5.4
-const FLOOR_3_Y: float = 10.8
-const CEIL_Y: float = 20.5
+const FLOOR_2_Y: float = 5.6
+const CATWALK_Y: float = 8.4
+const FLOOR_3_Y: float = 11.2
+const CEIL_Y: float = 22.0
 
 
 static func clear_cache() -> void:
@@ -51,13 +62,15 @@ func build_sector(p_sector: int = 1, decorative_only: bool = false) -> int:
 	_ensure_shaders()
 	sector_num = p_sector
 	enemy_count = 0
-	_build_atrium_shell()
-	_build_multi_room_architecture()
+	_build_skyscraper_shell()
+	_build_enclosed_zones_and_ramps()
+	_build_lore_rooms_and_world_details()
 	_build_lighting_godrays_and_atmosphere()
 	_build_skyline_outside()
 	_build_glass_partitions()
 	_build_furniture_and_clutter()
 	if not decorative_only:
+		_spawn_interactive_hazards()
 		_spawn_lobby_terminal_and_debt_holo()
 		_spawn_props()
 		_spawn_hunters()
@@ -189,13 +202,13 @@ func _add_holo_billboard(pos: Vector3, size: Vector2, title: String, col: Color,
 	var hmat := ShaderMaterial.new()
 	hmat.shader = _holo_sign_shader
 	hmat.set_shader_parameter("holo_color", col)
-	hmat.set_shader_parameter("opacity", 0.78)
+	hmat.set_shader_parameter("opacity", 0.80)
 	mi.material_override = hmat
 	n.add_child(mi)
 
 	var lbl := Label3D.new()
 	lbl.text = title
-	lbl.font_size = 56
+	lbl.font_size = 52
 	lbl.outline_size = 12
 	lbl.outline_modulate = Color(0.02, 0.03, 0.06)
 	lbl.modulate = Color(0.95, 0.98, 1.0, 0.98).lerp(col, 0.35)
@@ -203,15 +216,39 @@ func _add_holo_billboard(pos: Vector3, size: Vector2, title: String, col: Color,
 	n.add_child(lbl)
 
 
-func _add_ramp_with_trim(pos: Vector3, width: float = 5.0, length: float = 14.5, pitch_deg: float = 22.0) -> void:
+func _add_floor_chevron(pos: Vector3, col: Color, rot_y_deg: float = 0.0) -> void:
+	# Glowing directional floor waypoint arrow so players NEVER get lost in the 7-zone complex!
+	var n := Node3D.new()
+	n.position = pos + Vector3(0, 0.02, 0)
+	n.rotation_degrees = Vector3(0, rot_y_deg, 0)
+	add_child(n)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.72)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 1.9
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for side in [-1.0, 1.0]:
+		var seg := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.24, 0.02, 1.45)
+		seg.mesh = bm
+		seg.material_override = mat
+		seg.position = Vector3(side * 0.45, 0, 0)
+		seg.rotation_degrees = Vector3(0, side * 38.0, 0)
+		n.add_child(seg)
+
+
+func _add_ramp_with_trim(pos: Vector3, width: float = 5.0, length: float = 16.0, pitch_deg: float = 20.5) -> void:
 	var ramp_col := Color(0.10, 0.12, 0.16) if sector_num == 1 else Color(0.14, 0.10, 0.10)
 	var accent := _accent_col()
-	var ramp := _add_static_box(Vector3(width, 0.36, length), pos, ramp_col, Vector3(pitch_deg, 0.0, 0.0), 0.012)
+	var ramp := _add_static_box(Vector3(width, 0.36, length), pos, ramp_col, Vector3(pitch_deg, 0.0, 0.0), 0.0)
 	var trim_mat := StandardMaterial3D.new()
 	trim_mat.albedo_color = accent
 	trim_mat.emission_enabled = true
 	trim_mat.emission = accent
-	trim_mat.emission_energy_multiplier = 2.2
+	trim_mat.emission_energy_multiplier = 2.0
 	trim_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for sx in [-width * 0.48, width * 0.48]:
 		var strip := MeshInstance3D.new()
@@ -224,14 +261,13 @@ func _add_ramp_with_trim(pos: Vector3, width: float = 5.0, length: float = 14.5,
 
 
 func _add_godray_shaft(pos: Vector3, height: float, radius_bot: float, col: Color) -> void:
-	# Silky Fresnel-soft volumetric spotlight shaft (ZERO hard cylinder edges!)
 	var spot := SpotLight3D.new()
 	spot.position = pos
 	spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	spot.light_color = col
-	spot.light_energy = 5.4
-	spot.spot_range = height + 4.0
-	spot.spot_angle = 38.0
+	spot.light_energy = 5.2
+	spot.spot_range = height + 4.5
+	spot.spot_angle = 40.0
 	spot.spot_attenuation = 1.25
 	add_child(spot)
 
@@ -247,83 +283,81 @@ func _add_godray_shaft(pos: Vector3, height: float, radius_bot: float, col: Colo
 	var cmat := ShaderMaterial.new()
 	cmat.shader = _godray_shader
 	cmat.set_shader_parameter("beam_color", col)
-	cmat.set_shader_parameter("intensity", 0.14)
+	cmat.set_shader_parameter("intensity", 0.13)
 	cone.material_override = cmat
 	cone.position = pos - Vector3(0, height * 0.5, 0)
 	add_child(cone)
 
 
-func _build_atrium_shell() -> void:
+func _build_skyscraper_shell() -> void:
 	var wall_dark := Color(0.09, 0.10, 0.14) if sector_num == 1 else Color(0.14, 0.09, 0.10)
 	var dark_steel := Color(0.055, 0.065, 0.095)
 	var accent := _accent_col()
 	var secondary := _secondary_col()
 
-	# Massive 60m x 104m Wet Dark Marble Ground Floor (x = -30..30, z = +26..-78)
-	_add_tiled_slab(Vector3(60.0, 1.0, 104.0), Vector3(0, -0.5, -26.0))
+	# Massive 76m x 146m Wet Obsidian Marble Ground Floor (x = -38..+38, z = +34..-112)
+	_add_tiled_slab(Vector3(76.0, 1.0, 146.0), Vector3(0.0, -0.5, -39.0))
 
-	# Soaring 20.5m Brutalist Ceiling Steel Beams + Recessed Architectural LEDs
+	# Soaring 22m Steel Ceiling Trusses + Recessed Architectural LEDs + Smoked Glass Skylight Canopy
 	var beam_mat := PropFactory.make_toon_material(dark_steel, 0.50, 0.30, Color.BLACK, 0.0, 0.0)
 	var led_mat := StandardMaterial3D.new()
 	led_mat.albedo_color = accent
 	led_mat.emission_enabled = true
 	led_mat.emission = accent
-	led_mat.emission_energy_multiplier = 2.8
+	led_mat.emission_energy_multiplier = 2.6
 	led_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
-	for z_beam in [18.0, 6.0, -6.0, -18.0, -30.0, -42.0, -54.0, -66.0]:
-		_add_decor_box(Vector3(60.0, 0.85, 1.0), Vector3(0, CEIL_Y, z_beam), beam_mat)
-		_add_decor_box(Vector3(34.0, 0.14, 0.36), Vector3(0, CEIL_Y - 0.50, z_beam), led_mat)
-	# Longitudinal steel roof ribs + Dark Smoked Architectural Skylight Glass Canopy sealing the skyscraper!
-	for x_rib in [-20.0, -10.5, 10.5, 20.0]:
-		_add_decor_box(Vector3(0.65, 0.70, 104.0), Vector3(x_rib, CEIL_Y + 0.1, -26.0), beam_mat)
+	for z_beam in [24.0, 10.0, -4.0, -18.0, -32.0, -46.0, -60.0, -74.0, -88.0, -102.0]:
+		_add_decor_box(Vector3(76.0, 0.85, 1.0), Vector3(0, CEIL_Y, z_beam), beam_mat)
+		_add_decor_box(Vector3(44.0, 0.14, 0.36), Vector3(0, CEIL_Y - 0.50, z_beam), led_mat)
+	for x_rib in [-26.0, -14.5, 14.5, 26.0]:
+		_add_decor_box(Vector3(0.65, 0.70, 146.0), Vector3(x_rib, CEIL_Y + 0.1, -39.0), beam_mat)
+
 	var roof_glass := StandardMaterial3D.new()
-	roof_glass.albedo_color = Color(0.025, 0.035, 0.065, 0.72)
+	roof_glass.albedo_color = Color(0.025, 0.035, 0.065, 0.74)
 	roof_glass.metallic = 0.35
 	roof_glass.roughness = 0.14
 	roof_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_add_decor_box(Vector3(60.0, 0.12, 104.0), Vector3(0, CEIL_Y + 0.55, -26.0), roof_glass)
+	_add_decor_box(Vector3(76.0, 0.12, 146.0), Vector3(0, CEIL_Y + 0.55, -39.0), roof_glass)
 
-	# South (Entrance) & North (Penthouse Elevator) Brutalist Concrete Perimeter Walls
-	_add_arch_wall(Vector3(60.0, 21.0, 1.2), Vector3(0, 10.5, 26.5), wall_dark)
-	_add_arch_wall(Vector3(60.0, 21.0, 1.2), Vector3(0, 10.5, -78.5), wall_dark)
+	# South (Lobby Back) & North (Penthouse Elevator) Concrete Perimeter Walls
+	_add_arch_wall(Vector3(76.0, 22.5, 1.2), Vector3(0, 11.25, 34.5), wall_dark)
+	_add_arch_wall(Vector3(76.0, 22.5, 1.2), Vector3(0, 11.25, -112.5), wall_dark)
 
-	# Dramatic North Wall Vertical Accent Monoliths framing the Penthouse Vault & Elevator
-	for mx in [-11.5, 11.5]:
-		_add_static_box(Vector3(0.55, 19.5, 0.55), Vector3(mx, 10.0, -77.6), secondary, Vector3.ZERO, 0.0, secondary, 2.6)
+	# North Wall Accent Monoliths framing the Penthouse Vault & Elevator
+	for mx in [-13.5, 13.5]:
+		_add_static_box(Vector3(0.60, 21.0, 0.60), Vector3(mx, 10.6, -111.5), secondary, Vector3.ZERO, 0.0, secondary, 2.4)
 
-	# 3-Story Rain-Streaked Exterior Curtain Walls (x = +-29.8)
-	# Outer safety boundary on Layer 64 allows blasted robots to shatter windows and fly out into the rainy skyline!
+	# 3-Story Rain-Streaked Exterior Curtain Walls (x = +-37.8) with Breakable Panoramic Windows!
 	var rain_mat := ShaderMaterial.new()
 	rain_mat.shader = _rain_window_shader
 	rain_mat.set_shader_parameter("rain_color", accent)
 
-	var bay_centers: Array[float] = [-70.0, -62.0, -54.0, -46.0, -38.0, -30.0, -22.0, -14.0, -6.0, 2.0, 10.0, 18.0]
+	var bay_centers: Array[float] = [-106.0, -98.0, -90.0, -82.0, -74.0, -66.0, -58.0, -50.0, -42.0, -34.0, -26.0, -18.0, -10.0, -2.0, 6.0, 14.0, 22.0, 30.0]
 	var tier_specs: Array[Dictionary] = [
-		{"y": 2.65, "h": 4.9, "breakable_z": [-14.0, -6.0, 2.0]},
-		{"y": FLOOR_2_Y + 2.65, "h": 4.9, "breakable_z": [-30.0, -22.0, -14.0]},
-		{"y": FLOOR_3_Y + 2.65, "h": 4.9, "breakable_z": [-70.0, -62.0, -54.0]},
+		{"y": 2.75, "h": 5.1, "breakable_z": [-42.0, -10.0, -2.0, 6.0]},
+		{"y": FLOOR_2_Y + 2.75, "h": 5.1, "breakable_z": [-42.0, -34.0, -26.0]},
+		{"y": FLOOR_3_Y + 2.75, "h": 5.1, "breakable_z": [-98.0, -90.0, -82.0]},
 	]
 
-	for side_x in [-29.8, 29.8]:
+	for side_x in [-37.8, 37.8]:
 		var boundary := StaticBody3D.new()
 		boundary.collision_layer = 64
 		boundary.collision_mask = 0
-		boundary.position = Vector3(side_x, 10.5, -26.0)
+		boundary.position = Vector3(side_x, 11.2, -39.0)
 		var bcol := CollisionShape3D.new()
 		var bbs := BoxShape3D.new()
-		bbs.size = Vector3(0.6, 21.0, 104.0)
+		bbs.size = Vector3(0.6, 22.5, 146.0)
 		bcol.shape = bbs
 		boundary.add_child(bcol)
 		add_child(boundary)
 
-		for tier_y in [0.25, FLOOR_2_Y, FLOOR_3_Y, 16.0, CEIL_Y]:
-			_add_decor_box(Vector3(0.65, 0.48, 104.0), Vector3(side_x, tier_y, -26.0), beam_mat)
-		for mz in range(-74, 26, 8):
-			_add_decor_box(Vector3(0.48, 20.5, 0.42), Vector3(side_x, 10.2, float(mz)), beam_mat)
+		for tier_y in [0.25, FLOOR_2_Y, FLOOR_3_Y, 16.8, CEIL_Y]:
+			_add_decor_box(Vector3(0.65, 0.48, 146.0), Vector3(side_x, tier_y, -39.0), beam_mat)
+		for mz in range(-110, 35, 8):
+			_add_decor_box(Vector3(0.48, 22.0, 0.42), Vector3(side_x, 11.0, float(mz)), beam_mat)
 
-		# Upper skylight rain glass strip
-		_add_decor_box(Vector3(0.10, 4.3, 102.0), Vector3(side_x, 18.2, -26.0), rain_mat)
+		_add_decor_box(Vector3(0.10, 4.9, 144.0), Vector3(side_x, 19.3, -39.0), rain_mat)
 
 		for ts in tier_specs:
 			var ty: float = float(ts["y"])
@@ -341,92 +375,306 @@ func _build_atrium_shell() -> void:
 					_add_decor_box(Vector3(0.10, th, 7.6), Vector3(side_x, ty, bz), rain_mat)
 
 
-func _build_multi_room_architecture() -> void:
+func _build_enclosed_zones_and_ramps() -> void:
 	var wall_dark := Color(0.09, 0.10, 0.14) if sector_num == 1 else Color(0.14, 0.09, 0.10)
-	var dark_pillar := Color(0.08, 0.09, 0.13)
+	var dark_pillar := Color(0.075, 0.085, 0.125)
+	var dark_steel := Color(0.06, 0.07, 0.10)
 	var accent := _accent_col()
+	var sec := _secondary_col()
 
-	# === TIER 1: LOBBY SAFE ROOM ENTRANCE ARCH (z = 11.5) ===
-	_add_arch_wall(Vector3(23.5, 5.2, 0.9), Vector3(-18.0, 2.6, 11.5), wall_dark)
-	_add_arch_wall(Vector3(23.5, 5.2, 0.9), Vector3(18.0, 2.6, 11.5), wall_dark)
-	_add_static_box(Vector3(12.8, 0.42, 0.95), Vector3(0, 4.18, 11.5), Color(0.06, 0.07, 0.10), Vector3.ZERO, 0.0)
-	_add_static_box(Vector3(12.6, 0.07, 0.98), Vector3(0, 3.96, 11.5), accent, Vector3.ZERO, 0.0, accent, 1.4)
+	# =====================================================================
+	# ZONE 1: INTAKE LOBBY & SECURITY CHECKPOINT WALL (z = +15.0)
+	# 3 Entrances: West Laser Gate (-23), Center Glass Breach (0), East Laser Gate (+23)
+	# =====================================================================
+	_add_arch_wall(Vector3(11.6, 5.4, 0.85), Vector3(-31.8, 2.7, 15.0), wall_dark) # Left of West Gate
+	_add_arch_wall(Vector3(14.0, 5.4, 0.85), Vector3(-13.0, 2.7, 15.0), wall_dark) # Between West Gate & Center
+	_add_arch_wall(Vector3(14.0, 5.4, 0.85), Vector3(13.0, 2.7, 15.0), wall_dark)  # Between Center & East Gate
+	_add_arch_wall(Vector3(11.6, 5.4, 0.85), Vector3(31.8, 2.7, 15.0), wall_dark)  # Right of East Gate
+	# Sleek Dark Steel Lintels over Center Breach & Side Gates
+	_add_static_box(Vector3(12.2, 0.42, 0.92), Vector3(0.0, 4.18, 15.0), dark_steel)
+	_add_static_box(Vector3(12.0, 0.07, 0.96), Vector3(0.0, 3.96, 15.0), accent, Vector3.ZERO, 0.0, accent, 1.5)
+	for gx in [-23.0, 23.0]:
+		_add_arch_wall(Vector3(6.2, 1.6, 0.85), Vector3(gx, 4.6, 15.0), wall_dark)
 
-	# === TIER 1: WEST WING (CONFERENCE SUITE) & EAST WING (SERVER CORE) STRUCTURAL DIVIDERS ===
-	# Partial walls with wide flanking doorways + breakable glass walls between them!
-	for sx in [-11.5, 11.5]:
-		_add_arch_wall(Vector3(0.85, 5.2, 7.0), Vector3(sx, 2.6, 6.0), wall_dark)
-		_add_arch_wall(Vector3(0.85, 5.2, 7.0), Vector3(sx, 2.6, -21.0), wall_dark)
-		# Towering 3-story structural atrium columns
-		for cz in [10.0, -6.0, -24.0, -44.0]:
-			_add_static_box(Vector3(1.45, CEIL_Y, 1.45), Vector3(sx, CEIL_Y * 0.5, cz), dark_pillar, Vector3.ZERO, 0.010)
+	# Lobby Security Guard Desk Booth (West of center entrance, z = +18.2)
+	_add_static_box(Vector3(4.6, 1.15, 2.2), Vector3(-9.8, 0.575, 18.2), dark_steel)
+	_add_static_box(Vector3(4.65, 0.06, 0.10), Vector3(-9.8, 1.16, 19.3), accent, Vector3.ZERO, 0.0, accent, 1.4)
+
+	# =====================================================================
+	# ZONE 2 (WEST FRONT: BOARDROOM) & ZONE 3 (EAST FRONT: DATA CENTER)
+	# REAL ENCLOSED ROOMS! x = -37.5..-14.5 & +14.5..+37.5, z = +15.0..-18.0
+	# =====================================================================
+	# Atrium-Facing Interior Room Dividers (x = +-14.5) with wide glass wall bays in the middle!
+	for sx in [-14.5, 14.5]:
+		_add_arch_wall(Vector3(0.80, 5.4, 7.0), Vector3(sx, 2.7, 11.5), wall_dark)
+		_add_arch_wall(Vector3(0.80, 5.4, 7.0), Vector3(sx, 2.7, -14.5), wall_dark)
+		# Rear Wing Dividers (Zone 4 Confiscation Vault / Zone 5 Logistics) at x = +-14.5, z = -18..-54
+		_add_arch_wall(Vector3(0.80, 5.4, 10.0), Vector3(sx, 2.7, -23.0), wall_dark)
+		_add_arch_wall(Vector3(0.80, 5.4, 8.0), Vector3(sx, 2.7, -39.0), wall_dark)
+		_add_arch_wall(Vector3(0.80, 5.4, 5.0), Vector3(sx, 2.7, -52.5), wall_dark)
+
+	# Mid-Wing Cross Walls (z = -18.0) separating Front Rooms (Boardroom/Data Center) from Rear Wings (Vault/Archive)!
+	# Leaves wide 7.0m interior breach doorways at x = -26.0 and x = +26.0!
+	_add_arch_wall(Vector3(8.0, 5.4, 0.80), Vector3(-33.5, 2.7, -18.0), wall_dark)
+	_add_arch_wall(Vector3(8.0, 5.4, 0.80), Vector3(-18.5, 2.7, -18.0), wall_dark)
+	_add_arch_wall(Vector3(7.0, 1.5, 0.80), Vector3(-26.0, 4.65, -18.0), wall_dark)
+	_add_arch_wall(Vector3(8.0, 5.4, 0.80), Vector3(18.5, 2.7, -18.0), wall_dark)
+	_add_arch_wall(Vector3(8.0, 5.4, 0.80), Vector3(33.5, 2.7, -18.0), wall_dark)
+	_add_arch_wall(Vector3(7.0, 1.5, 0.80), Vector3(26.0, 4.65, -18.0), wall_dark)
+
+	# Low Dark Matte Ceilings over Front Wings (z = +15..-15) so Boardroom & Data Center feel truly ENCLOSED!
+	var wing_ceil_mat := StandardMaterial3D.new()
+	wing_ceil_mat.albedo_color = Color(0.055, 0.065, 0.095)
+	wing_ceil_mat.metallic = 0.25
+	wing_ceil_mat.roughness = 0.72
+	for wcx in [-26.0, 26.0]:
+		var csb := StaticBody3D.new()
+		csb.collision_layer = 1
+		csb.position = Vector3(wcx, FLOOR_2_Y - 0.25, 0.0)
+		var ccol := CollisionShape3D.new()
+		var cbs := BoxShape3D.new()
+		cbs.size = Vector3(23.0, 0.50, 30.0)
+		ccol.shape = cbs
+		csb.add_child(ccol)
+		var cmi := MeshInstance3D.new()
+		var cbm := BoxMesh.new()
+		cbm.size = cbs.size
+		cmi.mesh = cbm
+		cmi.material_override = wing_ceil_mat
+		csb.add_child(cmi)
+		add_child(csb)
+
+	# Towering 3-Story Structural Atrium Columns flanking the Grand Central Void (x = +-14.5)
+	for sx in [-14.5, 14.5]:
+		for cz in [14.5, -4.0, -24.0, -44.0, -64.0]:
+			_add_static_box(Vector3(1.50, CEIL_Y, 1.50), Vector3(sx, CEIL_Y * 0.5, cz), dark_pillar)
 			for ring_y in [0.22, FLOOR_2_Y + 0.16, FLOOR_3_Y + 0.16]:
-				_add_static_box(Vector3(1.60, 0.14, 1.60), Vector3(sx, ring_y, cz), accent, Vector3.ZERO, 0.0, accent, 2.2)
+				_add_static_box(Vector3(1.66, 0.14, 1.66), Vector3(sx, ring_y, cz), accent, Vector3.ZERO, 0.0, accent, 2.1)
 
-	# Central Grand Atrium Reception Monolith (sleek dark obsidian with thin accent inlay)
-	_add_static_box(Vector3(6.8, 1.25, 2.2), Vector3(0.0, 0.625, -3.5), Color(0.06, 0.07, 0.11), Vector3.ZERO, 0.010)
-	_add_static_box(Vector3(6.85, 0.06, 0.10), Vector3(0.0, 1.22, -2.42), accent, Vector3.ZERO, 0.0, accent, 1.4)
+	# Central Grand Atrium Reception Monolith (z = +4.5)
+	_add_static_box(Vector3(7.2, 1.25, 2.2), Vector3(0.0, 0.625, 4.5), Color(0.055, 0.065, 0.105))
+	_add_static_box(Vector3(7.25, 0.06, 0.10), Vector3(0.0, 1.22, 5.62), accent, Vector3.ZERO, 0.0, accent, 1.5)
 
-	# EAST WING SERVER ROOM: 8 Towering Animated Blinking LED Server Racks (clear of East Ramp at x=16.5!)
+	# =====================================================================
+	# OPEN-AIR RAMPS: TIER 1 -> TIER 2 (x = +-10.0, z = 0.0 -> -15.0)
+	# Exact Math: dz=15.0m, dy=5.6m -> length=16.01m, pitch=20.47 deg, 16m open headroom!
+	# =====================================================================
+	_add_ramp_with_trim(Vector3(-10.0, 2.62, -7.5), 4.6, 16.05, 20.47)
+	_add_ramp_with_trim(Vector3(10.0, 2.62, -7.5), 4.6, 16.05, 20.47)
+
+	# =====================================================================
+	# ZONE 6 (TIER 2, y = 5.6, z = -15.0 .. -56.0):
+	# West = Director's Executive Gallery | East = Cyber-Cafeteria & Lounge
+	# =====================================================================
+	# West Tier 2 Slab (x = -37.5..-7.2, z = -15..-56) — meets West Ramp (x=-10) 100% flush!
+	_add_tiled_slab(Vector3(30.3, 0.56, 41.0), Vector3(-22.35, FLOOR_2_Y - 0.28, -35.5))
+	# East Tier 2 Slab (x = +7.2..+37.5, z = -15..-56) — meets East Ramp (x=+10) 100% flush!
+	_add_tiled_slab(Vector3(30.3, 0.56, 41.0), Vector3(22.35, FLOOR_2_Y - 0.28, -35.5))
+	# Rear Central Tier 2 Command Bridge (x = -7.2..+7.2, z = -46..-56)
+	_add_tiled_slab(Vector3(14.4, 0.56, 10.0), Vector3(0.0, FLOOR_2_Y - 0.28, -51.0))
+
+	# Enclosed Wall Dividers for Tier 2 Director's Suite (West) & Cyber-Cafeteria (East)
+	for sx in [-14.5, 14.5]:
+		_add_arch_wall(Vector3(0.75, 5.2, 8.0), Vector3(sx, FLOOR_2_Y + 2.6, -19.0), wall_dark)
+		_add_arch_wall(Vector3(0.75, 5.2, 9.0), Vector3(sx, FLOOR_2_Y + 2.6, -42.5), wall_dark)
+
+	# =====================================================================
+	# UPPER FLANKING STEEL CATWALKS (y = 8.4) — Ghostrunner High-Ground Flank Routes!
+	# =====================================================================
+	var cat_mat := Color(0.09, 0.11, 0.15)
+	_add_static_box(Vector3(2.8, 0.22, 34.0), Vector3(-12.2, CATWALK_Y, -34.0), cat_mat)
+	_add_static_box(Vector3(2.8, 0.22, 34.0), Vector3(12.2, CATWALK_Y, -34.0), cat_mat)
+	# Cross-Atrium High Sniper Catwalk Bridge (z = -34.0, y = 8.4)
+	_add_static_box(Vector3(22.0, 0.22, 2.8), Vector3(0.0, CATWALK_Y, -34.0), cat_mat)
+	# Subtle edge glow rails along catwalks
+	var rail_led := StandardMaterial3D.new()
+	rail_led.albedo_color = sec
+	rail_led.emission_enabled = true
+	rail_led.emission = sec
+	rail_led.emission_energy_multiplier = 1.6
+	rail_led.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_add_decor_box(Vector3(22.0, 0.07, 0.09), Vector3(0.0, CATWALK_Y + 0.95, -32.65), rail_led)
+	_add_decor_box(Vector3(22.0, 0.07, 0.09), Vector3(0.0, CATWALK_Y + 0.95, -35.35), rail_led)
+
+	# =====================================================================
+	# OPEN-AIR RAMPS: TIER 2 -> TIER 3 PENTHOUSE (x = +-23.0, z = -56.0 -> -70.0)
+	# Exact Math: dz=14.0m, dy=5.6m -> length=15.08m, pitch=21.80 deg, 100% open headroom!
+	# =====================================================================
+	_add_ramp_with_trim(Vector3(-23.0, FLOOR_2_Y + 2.62, -63.0), 5.2, 15.10, 21.80)
+	_add_ramp_with_trim(Vector3(23.0, FLOOR_2_Y + 2.62, -63.0), 5.2, 15.10, 21.80)
+
+	# =====================================================================
+	# ZONE 7 (TIER 3, y = 11.2, z = -70.0 .. -112.0): GRAND PENTHOUSE BOSS ARENA
+	# =====================================================================
+	_add_tiled_slab(Vector3(75.0, 0.68, 42.0), Vector3(0.0, FLOOR_3_Y - 0.34, -91.0))
+	_add_static_box(Vector3(75.0, 0.22, 0.42), Vector3(0.0, FLOOR_3_Y - 0.08, -70.0), accent, Vector3.ZERO, 0.0, accent, 1.8)
+
+	# Penthouse Tactical Cover Bays & Flanking Pillars
+	for bx in [-16.0, 16.0]:
+		_add_arch_wall(Vector3(6.8, 2.4, 0.75), Vector3(bx, FLOOR_3_Y + 1.2, -79.5), wall_dark)
+		_add_arch_wall(Vector3(0.75, 4.4, 9.0), Vector3(bx * 1.45, FLOOR_3_Y + 2.2, -91.0), wall_dark)
+		_add_server_rack(Vector3(bx * 1.75, FLOOR_3_Y, -94.0), 90.0 if bx < 0 else -90.0)
+
+	# Directional Glowing Floor Wayfinding Chevrons guiding flow naturally toward Penthouse!
+	for cz in [22.0, 9.0, -2.0]:
+		_add_floor_chevron(Vector3(0.0, 0.0, cz), accent, 0.0)
+	_add_floor_chevron(Vector3(-10.0, 0.0, 3.0), sec, 0.0)
+	_add_floor_chevron(Vector3(10.0, 0.0, 3.0), accent, 0.0)
+	_add_floor_chevron(Vector3(-23.0, FLOOR_2_Y, -52.5), sec, 0.0)
+	_add_floor_chevron(Vector3(23.0, FLOOR_2_Y, -52.5), accent, 0.0)
+
+	# Crisp Smoked-Glass Holographic Zone Signage across ALL 7 Zones!
 	if sector_num == 1:
-		for rz in [4.0, -2.5, -9.0, -16.5]:
-			_add_server_rack(Vector3(24.5, 0.0, rz), 180.0)
-			_add_server_rack(Vector3(21.0, 0.0, rz - 18.0), 0.0)
+		_add_holo_billboard(Vector3(0.0, 6.2, 14.5), Vector2(13.5, 2.2), "B.O.O. ASSET RECOVERY  //  SECTOR 01", accent, 0.0)
+		_add_holo_billboard(Vector3(-23.0, 4.4, 14.3), Vector2(7.0, 1.4), "WEST: EXECUTIVE BOARDROOM", sec, 0.0)
+		_add_holo_billboard(Vector3(23.0, 4.4, 14.3), Vector2(7.0, 1.4), "EAST: COLD-AISLE DATA CENTER", accent, 0.0)
+		_add_holo_billboard(Vector3(-26.0, 4.4, -17.3), Vector2(7.6, 1.4), "CONFISCATION VAULT [RESTRICTED]", Color(1.0, 0.26, 0.22), 0.0)
+		_add_holo_billboard(Vector3(26.0, 4.4, -17.3), Vector2(7.2, 1.4), "ARCHIVE & EVIDENCE BAY", accent, 0.0)
+		_add_holo_billboard(Vector3(-25.5, FLOOR_2_Y + 4.3, -15.5), Vector2(8.0, 1.5), "DIRECTOR VANCE // EXECUTIVE SUITE", sec, 0.0)
+		_add_holo_billboard(Vector3(25.5, FLOOR_2_Y + 4.3, -15.5), Vector2(8.0, 1.5), "SYNTH-ESPRESSO & NOODLE LOUNGE", Color(1.0, 0.72, 0.16), 0.0)
+		_add_holo_billboard(Vector3(0.0, FLOOR_3_Y + 7.2, -70.0), Vector2(14.5, 2.3), "LEVEL 03  //  SOUL VAULT & MECH PENTHOUSE", Color(1.0, 0.28, 0.20), 0.0)
 	else:
-		for rz in [4.0, -2.5, -9.0, -16.5]:
-			_add_static_box(Vector3(2.2, 3.6, 1.2), Vector3(24.5, 1.8, rz), Color(0.14, 0.15, 0.19))
+		_add_holo_billboard(Vector3(0.0, 6.2, 14.5), Vector2(13.5, 2.2), "B.O.O. INDUSTRIAL PROCESSING  //  SECTOR 02", accent, 0.0)
+		_add_holo_billboard(Vector3(-23.0, 4.4, 14.3), Vector2(7.0, 1.4), "WEST: BANQUET HALL & COLD LOCKER", sec, 0.0)
+		_add_holo_billboard(Vector3(23.0, 4.4, 14.3), Vector2(7.0, 1.4), "EAST: FURNACE & REACTOR CORE", accent, 0.0)
+		_add_holo_billboard(Vector3(-26.0, 4.4, -17.3), Vector2(7.6, 1.4), "HUMANITY PACKAGING VAULT", Color(1.0, 0.26, 0.22), 0.0)
+		_add_holo_billboard(Vector3(26.0, 4.4, -17.3), Vector2(7.2, 1.4), "INDUSTRIAL LAUNDRY & SHIPPING", accent, 0.0)
+		_add_holo_billboard(Vector3(-25.5, FLOOR_2_Y + 4.3, -15.5), Vector2(8.0, 1.5), "VIP TASTING LOUNGE", sec, 0.0)
+		_add_holo_billboard(Vector3(25.5, FLOOR_2_Y + 4.3, -15.5), Vector2(8.0, 1.5), "MAIN CULINARY GALLEY", Color(1.0, 0.52, 0.10), 0.0)
+		_add_holo_billboard(Vector3(0.0, FLOOR_3_Y + 7.2, -70.0), Vector2(14.5, 2.3), "LEVEL 03  //  PYRO MECH PENTHOUSE", Color(1.0, 0.38, 0.10), 0.0)
 
-	# === RAMPS: TIER 1 -> TIER 2 (OPEN-AIR ATRIUM ASCENTS: z=+2.0 -> z=-12.0, ZERO CEILING OBSTRUCTION!) ===
-	# Math: dz=14.0m, dy=5.4m -> length=15.01m, pitch=21.09 deg, flush with Floor 2 front edge at z=-12.0!
-	_add_ramp_with_trim(Vector3(-16.5, 2.52, -5.0), 4.8, 15.05, 21.1)
-	_add_ramp_with_trim(Vector3(16.5, 2.52, -5.0), 4.8, 15.05, 21.1)
 
-	# === TIER 2: MEZZANINE WINGS & CENTRAL BRIDGE (y = 5.4, z = -12.0 .. -44.0) ===
-	# West Executive Lounge & Media Gallery (x = -29.5..-11.5, z = -12..-44)
-	_add_tiled_slab(Vector3(18.0, 0.55, 32.0), Vector3(-20.5, FLOOR_2_Y - 0.275, -28.0))
-	# East Breakroom Lab / Culinary Galley (x = +11.5..+29.5, z = -12..-44)
-	_add_tiled_slab(Vector3(18.0, 0.55, 32.0), Vector3(20.5, FLOOR_2_Y - 0.275, -28.0))
-	# Rear Central Security Platform (x = -11.5..+11.5, z = -34..-44)
-	_add_tiled_slab(Vector3(23.0, 0.55, 10.0), Vector3(0.0, FLOOR_2_Y - 0.275, -39.0))
+func _build_lore_rooms_and_world_details() -> void:
+	# =====================================================================
+	# RICH WORLD-BUILDING INTERIORS: Boardroom, Cold-Aisle Data Center,
+	# B.O.O. Confiscated Debtors Gallery, Interrogation Cell, Cafeteria & Director's Office!
+	# =====================================================================
+	var accent := _accent_col()
+	var sec := _secondary_col()
+	var dark_metal := Color(0.07, 0.08, 0.12)
+	var obsidian_tbl := Color(0.05, 0.06, 0.09)
 
-	# East Wing Tier 2 Kitchen / Lab Cabinets & Range Hoods (CC0 Kenney GLBs)
-	for kz in [-16.0, -20.0, -24.0, -28.0, -32.0]:
-		var cab := PropFactory.build_decor_glb("kitchenCabinetDrawer.glb", 1.15, -90.0)
+	# --- ZONE 2: EXECUTIVE BOARDROOM (West Front, x=-37.5..-14.5, z=+15..-18) ---
+	# Massive 11m Obsidian Conference Table + Wall Presentation Screen
+	_add_static_box(Vector3(3.4, 0.92, 11.2), Vector3(-26.0, 0.46, -1.5), obsidian_tbl)
+	_add_static_box(Vector3(3.48, 0.05, 11.28), Vector3(-26.0, 0.94, -1.5), sec, Vector3.ZERO, 0.0, sec, 1.3)
+	_add_holo_billboard(
+		Vector3(-36.9, 2.75, -1.5), Vector2(8.2, 2.6),
+		"B.O.O. Q4 SEIZURE REPORT\nCOLLATERAL EXTRACTION: +420%\nTARGET: $1,000,000 PER DEBTOR",
+		sec, 90.0
+	)
+	for cz in [-5.5, -2.5, 0.5, 3.5]:
+		for cx_side in [-28.6, -23.4]:
+			var ch := PropFactory.build_decor_glb("chairDesk.glb", 1.0, 90.0 if cx_side < -26.0 else -90.0)
+			if ch != null:
+				ch.position = Vector3(cx_side, 0.0, cz)
+				add_child(ch)
+
+	# --- ZONE 3: COLD-AISLE SERVER DATA CENTER (East Front, x=+14.5..+37.5, z=+15..-18) ---
+	# 3 Tight Rows of Blinking Server Racks + Overhead Steel Cable Trays!
+	for rz in [8.5, 2.0, -4.5, -11.0]:
+		_add_server_rack(Vector3(19.0, 0.0, rz), 90.0)
+		_add_server_rack(Vector3(26.5, 0.0, rz), -90.0)
+		_add_server_rack(Vector3(33.5, 0.0, rz), -90.0)
+	for tx in [22.8, 30.0]:
+		_add_static_box(Vector3(1.1, 0.16, 26.0), Vector3(tx, 4.75, -1.5), dark_metal)
+
+	# --- ZONE 4: B.O.O. CONFISCATION VAULT & INTERROGATION CELL (West Rear, z=-18..-54) ---
+	# 3 Illuminated Confiscated Debtor Glass Pods along the West Wall (PURE LORE!)
+	var pod_glass := StandardMaterial3D.new()
+	pod_glass.albedo_color = Color(1.0, 0.22, 0.24, 0.18)
+	pod_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pod_glass.roughness = 0.08
+	var lore_pods := [
+		{"z": -23.5, "txt": "SUBJECT #312 // DEBT: $450K\nSTATUS: ARMS SEIZED", "arm": false, "legs": true},
+		{"z": -30.5, "txt": "SUBJECT #388 // DEBT: $820K\nSTATUS: LEGS SEIZED", "arm": true, "legs": false},
+		{"z": -37.5, "txt": "SUBJECT #409 [YOU] // $1,000,000\nSTATUS: FULL EXTRACTION", "arm": false, "legs": false},
+	]
+	for lp in lore_pods:
+		var pz: float = float(lp["z"])
+		_add_static_box(Vector3(2.8, 0.30, 2.8), Vector3(-34.2, 0.15, pz), dark_metal)
+		_add_static_box(Vector3(2.8, 0.24, 2.8), Vector3(-34.2, 3.65, pz), dark_metal)
+		_add_decor_box(Vector3(2.5, 3.2, 2.5), Vector3(-34.2, 1.9, pz), pod_glass)
+		var h_body := PropFactory.build_humanity_hologram(bool(lp["arm"]), bool(lp["legs"]))
+		h_body.position = Vector3(-34.2, 0.34, pz)
+		h_body.rotation_degrees = Vector3(0, 90, 0)
+		add_child(h_body)
+		var dlbl := Label3D.new()
+		dlbl.text = String(lp["txt"])
+		dlbl.font_size = 28
+		dlbl.outline_size = 7
+		dlbl.modulate = Color(1.0, 0.36, 0.30)
+		dlbl.position = Vector3(-32.6, 3.15, pz)
+		dlbl.rotation_degrees = Vector3(0, 90, 0)
+		add_child(dlbl)
+
+	# Enclosed Interrogation Room (West Rear Corner, x=-37..-23, z=-43..-53)
+	_add_arch_wall(Vector3(14.0, 5.4, 0.65), Vector3(-30.0, 2.7, -43.0), Color(0.08, 0.085, 0.11))
+	_add_static_box(Vector3(2.6, 0.90, 1.4), Vector3(-30.0, 0.45, -48.5), dark_metal)
+	_add_holo_billboard(Vector3(-36.9, 2.8, -48.5), Vector2(5.5, 1.4), "COMPLIANCE INTERROGATION // CELL 04", Color(1.0, 0.24, 0.20), 90.0)
+	var int_spot := SpotLight3D.new()
+	int_spot.position = Vector3(-30.0, 5.1, -48.5)
+	int_spot.rotation_degrees = Vector3(-90, 0, 0)
+	int_spot.light_color = Color(0.95, 0.96, 1.0)
+	int_spot.light_energy = 7.0
+	int_spot.spot_angle = 36.0
+	int_spot.spot_range = 8.0
+	add_child(int_spot)
+
+	# --- ZONE 5: ARCHIVE & CONFISCATED GOODS BAY (East Rear, z=-18..-54) ---
+	for az in [-24.0, -32.0, -40.0, -48.0]:
+		var bk := PropFactory.build_decor_glb("bookcaseClosed.glb", 2.5, -90.0)
+		if bk != null:
+			bk.position = Vector3(34.5, 0.0, az)
+			add_child(bk)
+
+	# --- ZONE 6 EAST (TIER 2): CYBER-CAFETERIA & SYNTH-ESPRESSO BAR ---
+	_add_static_box(Vector3(2.4, 1.12, 22.0), Vector3(34.5, FLOOR_2_Y + 0.56, -34.0), Color(0.09, 0.10, 0.14))
+	_add_static_box(Vector3(2.5, 0.06, 22.1), Vector3(34.5, FLOOR_2_Y + 1.14, -34.0), Color(1.0, 0.72, 0.16), Vector3.ZERO, 0.0, Color(1.0, 0.72, 0.16), 1.4)
+	for kz in [-24.0, -28.0, -32.0, -36.0, -40.0, -44.0]:
+		var cab := PropFactory.build_decor_glb("kitchenCabinetDrawer.glb", 1.12, -90.0)
 		if cab != null:
-			cab.position = Vector3(27.5, FLOOR_2_Y, kz)
+			cab.position = Vector3(35.2, FLOOR_2_Y, kz)
 			add_child(cab)
 		if sector_num == 2:
 			var hood := PropFactory.build_decor_glb("hoodLarge.glb", 1.15, -90.0)
 			if hood != null:
-				hood.position = Vector3(27.5, FLOOR_2_Y + 2.8, kz)
+				hood.position = Vector3(35.2, FLOOR_2_Y + 2.9, kz)
 				add_child(hood)
-	_add_static_box(Vector3(2.2, 1.12, 19.0), Vector3(27.5, FLOOR_2_Y + 0.56, -24.0), Color(0.08, 0.10, 0.14))
+	# Cafeteria Dining Island Tables
+	for tz in [-26.0, -36.0, -46.0]:
+		_add_static_box(Vector3(3.0, 0.88, 1.8), Vector3(23.5, FLOOR_2_Y + 0.44, tz), obsidian_tbl)
 
-	# === RAMPS: TIER 2 -> TIER 3 PENTHOUSE (OPEN STAIRWELL BAY: z=-44.0 -> z=-56.0, ZERO OBSTRUCTION!) ===
-	# Math: dz=12.0m, dy=5.4m -> length=13.16m, pitch=24.23 deg, flush with Floor 3 front edge at z=-56.0!
-	_add_ramp_with_trim(Vector3(-20.0, FLOOR_2_Y + 2.52, -50.0), 5.2, 13.20, 24.23)
-	_add_ramp_with_trim(Vector3(20.0, FLOOR_2_Y + 2.52, -50.0), 5.2, 13.20, 24.23)
+	# --- ZONE 6 WEST (TIER 2): DIRECTOR'S EXECUTIVE SUITE ---
+	_add_static_box(Vector3(4.8, 0.96, 2.2), Vector3(-28.0, FLOOR_2_Y + 0.48, -34.0), obsidian_tbl)
+	_add_static_box(Vector3(4.9, 0.06, 2.26), Vector3(-28.0, FLOOR_2_Y + 0.98, -34.0), sec, Vector3.ZERO, 0.0, sec, 1.5)
+	_add_holo_billboard(
+		Vector3(-36.9, FLOOR_2_Y + 2.9, -34.0), Vector2(8.5, 2.4),
+		"DIRECTOR VANCE // B.O.O. BOARD\n\"PEOPLE ARE ASSETS. ASSETS CAN BE SEIZED.\"",
+		accent, 90.0
+	)
 
-	# === TIER 3: GRAND PENTHOUSE VAULT & BOSS ARENA (y = 10.8, z = -56..-78) ===
-	_add_tiled_slab(Vector3(59.0, 0.65, 22.0), Vector3(0.0, FLOOR_3_Y - 0.325, -67.0))
-	_add_static_box(Vector3(59.0, 0.22, 0.40), Vector3(0.0, FLOOR_3_Y - 0.08, -56.0), accent, Vector3.ZERO, 0.0, accent, 1.8)
 
-	# Penthouse Tactical Cover Walls & Server Monoliths
-	for bx in [-13.5, 13.5]:
-		_add_arch_wall(Vector3(5.8, 2.2, 0.7), Vector3(bx, FLOOR_3_Y + 1.1, -61.5), wall_dark)
-		_add_server_rack(Vector3(bx * 1.75, FLOOR_3_Y, -68.0), 90.0 if bx < 0 else -90.0)
+func _spawn_interactive_hazards() -> void:
+	var accent := _accent_col()
 
-	# Crisp Smoked-Glass Holographic Corporate Signage across the Complex!
-	if sector_num == 1:
-		_add_holo_billboard(Vector3(0.0, 6.2, 11.0), Vector2(11.5, 2.2), "B.O.O. ASSET RECOVERY  //  SECTOR 01", accent, 0.0)
-		_add_holo_billboard(Vector3(-23.5, 4.3, 3.0), Vector2(6.5, 1.5), "CONFERENCE SUITE", _secondary_col(), 0.0)
-		_add_holo_billboard(Vector3(23.5, 4.3, 3.0), Vector2(6.5, 1.5), "SERVER CORE [EAST]", accent, 0.0)
-		_add_holo_billboard(Vector3(0.0, FLOOR_3_Y + 6.8, -56.0), Vector2(13.0, 2.2), "LEVEL 03  //  SOUL VAULT & MECH BAY", Color(1.0, 0.28, 0.20), 0.0)
-	else:
-		_add_holo_billboard(Vector3(0.0, 6.2, 11.0), Vector2(11.5, 2.2), "B.O.O. CULINARY DECK  //  SECTOR 02", accent, 0.0)
-		_add_holo_billboard(Vector3(-23.5, 4.3, 3.0), Vector2(6.5, 1.5), "COLD STORAGE [WEST]", _secondary_col(), 0.0)
-		_add_holo_billboard(Vector3(23.5, 4.3, 3.0), Vector2(6.5, 1.5), "GALLEY & LAUNDRY", accent, 0.0)
-		_add_holo_billboard(Vector3(0.0, FLOOR_3_Y + 6.8, -56.0), Vector2(13.0, 2.2), "LEVEL 03  //  PYRO MECH PENTHOUSE", Color(1.0, 0.38, 0.10), 0.0)
+	# 3 Interactive Laser Security Gates (Checkpoint West/East + Confiscation Vault Exit!)
+	MapHazards.spawn_laser_gate(self, Vector3(-23.0, 0.0, 15.0), 5.6, 3.8, 0.0)
+	MapHazards.spawn_laser_gate(self, Vector3(23.0, 0.0, 15.0), 5.6, 3.8, 0.0)
+	MapHazards.spawn_laser_gate(self, Vector3(-14.5, 0.0, -46.5), 5.2, 3.8, 90.0)
+
+	# 6 Interactive Explosive Overclocked Server Cores (Chain-Reaction 10.5m Plasma Meltdowns!)
+	MapHazards.spawn_explosive_core(self, Vector3(22.8, 0.0, 5.0), Color(1.0, 0.26, 0.12))
+	MapHazards.spawn_explosive_core(self, Vector3(30.0, 0.0, -4.5), Color(1.0, 0.26, 0.12))
+	MapHazards.spawn_explosive_core(self, Vector3(22.8, 0.0, -13.5), Color(1.0, 0.26, 0.12))
+	MapHazards.spawn_explosive_core(self, Vector3(25.0, 0.0, -35.0), Color(1.0, 0.36, 0.10))
+	MapHazards.spawn_explosive_core(self, Vector3(-15.5, FLOOR_3_Y, -88.0), Color(1.0, 0.26, 0.12))
+	MapHazards.spawn_explosive_core(self, Vector3(15.5, FLOOR_3_Y, -88.0), Color(1.0, 0.26, 0.12))
+
+	# 3 Interactive Hanging Chandelier Traps (Boardroom Table, Grand Atrium & Penthouse Boss!)
+	MapHazards.spawn_chandelier_trap(self, Vector3(-26.0, FLOOR_2_Y - 0.4, -1.5), 0.0, accent)
+	MapHazards.spawn_chandelier_trap(self, Vector3(0.0, 11.8, -18.0), 0.0, _secondary_col())
+	MapHazards.spawn_chandelier_trap(self, Vector3(0.0, 19.6, -84.0), FLOOR_3_Y, Color(1.0, 0.72, 0.18))
 
 
 func _build_lighting_godrays_and_atmosphere() -> void:
@@ -435,26 +683,29 @@ func _build_lighting_godrays_and_atmosphere() -> void:
 
 	if GameManager.graphics_quality >= 1:
 		var probe := ReflectionProbe.new()
-		probe.size = Vector3(64.0, 24.0, 108.0)
-		probe.position = Vector3(0.0, 10.0, -26.0)
+		probe.size = Vector3(80.0, 26.0, 152.0)
+		probe.position = Vector3(0.0, 11.0, -39.0)
 		probe.intensity = 1.05
 		probe.enable_shadows = false
 		add_child(probe)
 
-	# Volumetric God-Ray Spotlights slicing down through the dark Neon-Noir Atrium & Penthouse!
-	_add_godray_shaft(Vector3(0.0, 18.5, 18.0), 17.5, 5.2, Color(0.75, 0.94, 1.0))
-	_add_godray_shaft(Vector3(0.0, 19.2, -6.0), 18.5, 6.5, accent)
-	_add_godray_shaft(Vector3(-20.0, 18.5, -10.0), 18.0, 5.5, secondary)
-	_add_godray_shaft(Vector3(20.0, 18.5, -10.0), 18.0, 5.5, accent)
-	_add_godray_shaft(Vector3(0.0, 19.5, -62.0), 9.2, 7.5, Color(1.0, 0.84, 0.42))
+	# Volumetric Fresnel God-Ray Spotlights slicing down through the Grand Atrium & Penthouse!
+	_add_godray_shaft(Vector3(0.0, 20.5, 24.0), 19.5, 5.8, Color(0.75, 0.94, 1.0))
+	_add_godray_shaft(Vector3(0.0, 21.0, -4.0), 20.0, 7.2, accent)
+	_add_godray_shaft(Vector3(0.0, 21.0, -36.0), 20.0, 7.2, secondary)
+	_add_godray_shaft(Vector3(-25.0, 20.5, -34.0), 14.5, 5.5, secondary)
+	_add_godray_shaft(Vector3(25.0, 20.5, -34.0), 14.5, 5.5, Color(1.0, 0.72, 0.28))
+	_add_godray_shaft(Vector3(0.0, 21.2, -88.0), 10.0, 8.2, Color(1.0, 0.84, 0.42))
 
-	# Dramatic localized accent light pools
+	# Distinct Room Mood Lighting (Cool Executive Blue, Crimson Vault, Warm Cafeteria, Golden Penthouse!)
 	var light_specs := [
-		{"pos": Vector3(-20.5, 4.2, -8.0), "col": secondary, "e": 3.4, "r": 22.0},
-		{"pos": Vector3(20.5, 4.2, -8.0), "col": accent, "e": 3.6, "r": 22.0},
-		{"pos": Vector3(-20.5, FLOOR_2_Y + 4.0, -26.0), "col": secondary, "e": 3.4, "r": 22.0},
-		{"pos": Vector3(20.5, FLOOR_2_Y + 4.0, -26.0), "col": accent, "e": 4.0, "r": 22.0},
-		{"pos": Vector3(0.0, FLOOR_3_Y + 5.5, -64.0), "col": Color(1.0, 0.86, 0.55), "e": 4.4, "r": 28.0},
+		{"pos": Vector3(-26.0, 4.4, -1.5), "col": secondary, "e": 3.8, "r": 24.0},        # Boardroom
+		{"pos": Vector3(26.0, 4.4, -1.5), "col": accent, "e": 4.0, "r": 24.0},            # Data Center
+		{"pos": Vector3(-28.0, 4.4, -32.0), "col": Color(1.0, 0.24, 0.22), "e": 3.6, "r": 22.0}, # Confiscation Vault
+		{"pos": Vector3(26.0, 4.4, -34.0), "col": accent, "e": 3.2, "r": 22.0},           # Archive Bay
+		{"pos": Vector3(-26.0, FLOOR_2_Y + 4.4, -34.0), "col": secondary, "e": 3.8, "r": 26.0},  # Director's Suite
+		{"pos": Vector3(26.0, FLOOR_2_Y + 4.4, -34.0), "col": Color(1.0, 0.74, 0.36), "e": 4.0, "r": 26.0}, # Cafeteria
+		{"pos": Vector3(0.0, FLOOR_3_Y + 6.0, -88.0), "col": Color(1.0, 0.86, 0.55), "e": 4.8, "r": 34.0},  # Penthouse
 	]
 	for ls in light_specs:
 		var ol := OmniLight3D.new()
@@ -465,16 +716,15 @@ func _build_lighting_godrays_and_atmosphere() -> void:
 		ol.omni_attenuation = 1.25
 		add_child(ol)
 
-	# Atmospheric Floating Neon Dust / Spark Motes drifting through the Grand Atrium!
 	if GameManager.graphics_quality >= 1:
 		var dust := GPUParticles3D.new()
-		dust.amount = 140
+		dust.amount = 160
 		dust.lifetime = 6.5
 		dust.preprocess = 3.0
-		dust.position = Vector3(0.0, 9.0, -26.0)
+		dust.position = Vector3(0.0, 10.0, -39.0)
 		var pmat := ParticleProcessMaterial.new()
 		pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		pmat.emission_box_extents = Vector3(26.0, 9.0, 44.0)
+		pmat.emission_box_extents = Vector3(34.0, 10.0, 62.0)
 		pmat.direction = Vector3(0.0, -1.0, 0.0)
 		pmat.spread = 35.0
 		pmat.gravity = Vector3(0.0, -0.18, 0.0)
@@ -484,10 +734,10 @@ func _build_lighting_godrays_and_atmosphere() -> void:
 		var qm := QuadMesh.new()
 		qm.size = Vector2(0.09, 0.09)
 		var dmat := StandardMaterial3D.new()
-		dmat.albedo_color = Color(accent.r, accent.g, accent.b, 0.55)
+		dmat.albedo_color = Color(accent.r, accent.g, accent.b, 0.50)
 		dmat.emission_enabled = true
 		dmat.emission = accent
-		dmat.emission_energy_multiplier = 2.4
+		dmat.emission_energy_multiplier = 2.2
 		dmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -506,14 +756,14 @@ func _build_lighting_godrays_and_atmosphere() -> void:
 	rail_top.emission = accent
 	rail_top.emission_energy_multiplier = 1.6
 	for rail_spec in [
-		# Tier 2 front edge (z = -12.1): leaves x = +-16.5 (width 5.4m) WIDE OPEN for Tier 1->2 ramps!
-		{"pos": Vector3(-24.2, FLOOR_2_Y + 0.55, -12.1), "size": Vector3(9.6, 1.0, 0.08)},
-		{"pos": Vector3(24.2, FLOOR_2_Y + 0.55, -12.1), "size": Vector3(9.6, 1.0, 0.08)},
-		# Tier 3 front edge (z = -56.1): leaves x = +-20.0 (width 5.8m) WIDE OPEN for Tier 2->3 ramps!
-		{"pos": Vector3(-13.8, FLOOR_3_Y + 0.55, -56.1), "size": Vector3(6.2, 1.0, 0.08)},
-		{"pos": Vector3(13.8, FLOOR_3_Y + 0.55, -56.1), "size": Vector3(6.2, 1.0, 0.08)},
-		{"pos": Vector3(-26.3, FLOOR_3_Y + 0.55, -56.1), "size": Vector3(6.2, 1.0, 0.08)},
-		{"pos": Vector3(26.3, FLOOR_3_Y + 0.55, -56.1), "size": Vector3(6.2, 1.0, 0.08)},
+		# Tier 2 front edge (z=-15.1): leaves x=+-10.0 (width 5.4m) WIDE OPEN for Tier 1->2 ramps!
+		{"pos": Vector3(-25.2, FLOOR_2_Y + 0.55, -15.1), "size": Vector3(24.2, 1.0, 0.08)},
+		{"pos": Vector3(25.2, FLOOR_2_Y + 0.55, -15.1), "size": Vector3(24.2, 1.0, 0.08)},
+		# Tier 3 front edge (z=-70.1): leaves x=+-23.0 (width 6.0m) WIDE OPEN for Tier 2->3 ramps!
+		{"pos": Vector3(-13.6, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(12.2, 1.0, 0.08)},
+		{"pos": Vector3(13.6, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(12.2, 1.0, 0.08)},
+		{"pos": Vector3(-31.8, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(11.0, 1.0, 0.08)},
+		{"pos": Vector3(31.8, FLOOR_3_Y + 0.55, -70.1), "size": Vector3(11.0, 1.0, 0.08)},
 	]:
 		var rp: Vector3 = rail_spec["pos"]
 		var rs: Vector3 = rail_spec["size"]
@@ -538,12 +788,12 @@ func _build_skyline_outside() -> void:
 	beacon_col.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	for side in [-1.0, 1.0]:
-		for i in range(18):
-			var bx: float = side * rng.randf_range(44.0, 105.0)
-			var bz: float = rng.randf_range(-120.0, 48.0)
-			var bw: float = rng.randf_range(10.0, 22.0)
-			var bd: float = rng.randf_range(10.0, 22.0)
-			var bh: float = rng.randf_range(68.0, 165.0)
+		for i in range(22):
+			var bx: float = side * rng.randf_range(54.0, 120.0)
+			var bz: float = rng.randf_range(-145.0, 56.0)
+			var bw: float = rng.randf_range(11.0, 24.0)
+			var bd: float = rng.randf_range(11.0, 24.0)
+			var bh: float = rng.randf_range(72.0, 175.0)
 			var bmat := ShaderMaterial.new()
 			bmat.shader = _facade_shader
 			bmat.set_shader_parameter("base_color", bldg_cols[i % bldg_cols.size()])
@@ -555,21 +805,29 @@ func _build_skyline_outside() -> void:
 func _build_glass_partitions() -> void:
 	var accent := _accent_col()
 	var glass_specs := [
-		# Lobby Entrance Breach Doors
-		{"pos": Vector3(0.0, 1.9, 11.5), "size": Vector3(12.2, 3.8, 0.16), "rot": Vector3.ZERO},
-		# West Conference Suite Glass Walls (cleanly West of the x=-16.5 ramp!)
-		{"pos": Vector3(-11.5, 1.9, -4.0), "size": Vector3(0.16, 3.8, 12.0), "rot": Vector3.ZERO},
-		{"pos": Vector3(-24.2, 1.9, -10.5), "size": Vector3(9.6, 3.8, 0.16), "rot": Vector3.ZERO},
-		# East Server Core Glass Walls
-		{"pos": Vector3(11.5, 1.9, -4.0), "size": Vector3(0.16, 3.8, 12.0), "rot": Vector3.ZERO},
-		# Tier 2 Horizontal Breakable Glass Skybridges over the 20m Atrium Drop!
-		{"pos": Vector3(0.0, FLOOR_2_Y - 0.12, -16.0), "size": Vector3(22.4, 0.20, 4.6), "rot": Vector3.ZERO},
-		{"pos": Vector3(0.0, FLOOR_2_Y - 0.12, -26.0), "size": Vector3(22.4, 0.20, 4.6), "rot": Vector3.ZERO},
-		# Tier 2 Side Partition Walls
-		{"pos": Vector3(-20.5, FLOOR_2_Y + 1.8, -24.0), "size": Vector3(10.5, 3.6, 0.16), "rot": Vector3.ZERO},
-		{"pos": Vector3(20.5, FLOOR_2_Y + 1.8, -24.0), "size": Vector3(10.5, 3.6, 0.16), "rot": Vector3.ZERO},
-		# Tier 3 Penthouse Arena Glass Front (aligned cleanly with Tier 3 edge at z = -58.5!)
-		{"pos": Vector3(0.0, FLOOR_3_Y + 1.9, -58.5), "size": Vector3(18.0, 3.8, 0.16), "rot": Vector3.ZERO},
+		# Lobby Entrance Breach Doors (z = +15.0)
+		{"pos": Vector3(0.0, 1.9, 15.0), "size": Vector3(11.8, 3.8, 0.16), "rot": Vector3.ZERO},
+		# Security Booth Glass Window
+		{"pos": Vector3(-9.8, 2.45, 19.2), "size": Vector3(4.2, 2.3, 0.14), "rot": Vector3.ZERO},
+		# Boardroom Panoramic Glass Wall facing Atrium (x = -14.5) + Rear Doorway to Confiscation Vault (z = -18.0)
+		{"pos": Vector3(-14.5, 2.1, -1.5), "size": Vector3(0.16, 4.2, 18.0), "rot": Vector3.ZERO},
+		{"pos": Vector3(-26.0, 1.9, -18.0), "size": Vector3(6.8, 3.8, 0.16), "rot": Vector3.ZERO},
+		# Data Center Glass Wall facing Atrium (x = +14.5) + Rear Doorway to Archive Bay (z = -18.0)
+		{"pos": Vector3(14.5, 2.1, -1.5), "size": Vector3(0.16, 4.2, 18.0), "rot": Vector3.ZERO},
+		{"pos": Vector3(26.0, 1.9, -18.0), "size": Vector3(6.8, 3.8, 0.16), "rot": Vector3.ZERO},
+		# Interrogation Room One-Way Observation Glass (x = -23.0, z = -48.0)
+		{"pos": Vector3(-23.0, 2.1, -48.0), "size": Vector3(0.16, 4.2, 9.6), "rot": Vector3.ZERO},
+		# Confiscation Vault & Archive Atrium Glass Windows
+		{"pos": Vector3(-14.5, 2.1, -31.5), "size": Vector3(0.16, 4.2, 6.8), "rot": Vector3.ZERO},
+		{"pos": Vector3(14.5, 2.1, -31.5), "size": Vector3(0.16, 4.2, 6.8), "rot": Vector3.ZERO},
+		# Tier 2 Breakable Glass Skybridges over the 22m Atrium Drop!
+		{"pos": Vector3(0.0, FLOOR_2_Y - 0.12, -24.0), "size": Vector3(14.4, 0.20, 5.2), "rot": Vector3.ZERO},
+		{"pos": Vector3(0.0, FLOOR_2_Y - 0.12, -38.0), "size": Vector3(14.4, 0.20, 5.2), "rot": Vector3.ZERO},
+		# Tier 2 Director's Suite & Cyber-Cafeteria Atrium Glass Walls
+		{"pos": Vector3(-14.5, FLOOR_2_Y + 2.0, -30.5), "size": Vector3(0.16, 4.0, 14.8), "rot": Vector3.ZERO},
+		{"pos": Vector3(14.5, FLOOR_2_Y + 2.0, -30.5), "size": Vector3(0.16, 4.0, 14.8), "rot": Vector3.ZERO},
+		# Tier 3 Penthouse Arena Front Glass Wall (z = -73.0)
+		{"pos": Vector3(0.0, FLOOR_3_Y + 2.0, -73.0), "size": Vector3(22.0, 4.0, 0.16), "rot": Vector3.ZERO},
 	]
 	for spec in glass_specs:
 		var g := BreakableGlass.new()
@@ -589,18 +847,18 @@ func _spawn_clutter(c_type: String, pos: Vector3, rot_y: float = 0.0) -> void:
 
 
 func _build_furniture_and_clutter() -> void:
-	# Executive Conference Table (West Wing) + Workstations across all 3 tiers
+	# Workstations across Lobby, Atrium, Rear Bays, Director's Suite & Penthouse
 	var desk_positions := [
-		Vector3(-21.0, 0.0, -2.0),
-		Vector3(-21.0, 0.0, -5.5),
-		Vector3(-5.8, 0.0, 4.5),
-		Vector3(5.8, 0.0, 4.5),
-		Vector3(-5.8, 0.0, -14.0),
-		Vector3(5.8, 0.0, -14.0),
-		Vector3(-21.5, FLOOR_2_Y, -17.0),
-		Vector3(-21.5, FLOOR_2_Y, -32.0),
-		Vector3(-18.0, FLOOR_3_Y, -62.0),
-		Vector3(18.0, FLOOR_3_Y, -62.0),
+		Vector3(-5.5, 0.0, 10.0),
+		Vector3(5.5, 0.0, 10.0),
+		Vector3(-5.5, 0.0, -24.0),
+		Vector3(5.5, 0.0, -24.0),
+		Vector3(24.0, 0.0, -26.0),
+		Vector3(24.0, 0.0, -44.0),
+		Vector3(-25.0, FLOOR_2_Y, -21.0),
+		Vector3(-25.0, FLOOR_2_Y, -46.0),
+		Vector3(-23.0, FLOOR_3_Y, -82.0),
+		Vector3(23.0, FLOOR_3_Y, -82.0),
 	]
 	for d_pos in desk_positions:
 		var glb_file := "desk.glb" if sector_num == 1 else "kitchenCabinet.glb"
@@ -618,34 +876,35 @@ func _build_furniture_and_clutter() -> void:
 		cs.shape = bs
 		col_b.add_child(cs)
 		add_child(col_b)
-
 		_spawn_clutter("monitor" if sector_num == 1 else "coffee", d_pos + Vector3(-0.55, 0.92, 0.0), randf_range(-15, 15))
 		_spawn_clutter("paper_stack", d_pos + Vector3(0.45, 0.92, 0.12), randf_range(0, 360))
 
-	for sx in [-26.5, 26.5]:
+	# Paper stacks & laptops along the giant Boardroom Conference Table
+	for bz in [-5.0, -1.5, 2.0]:
+		_spawn_clutter("paper_stack", Vector3(-26.0, 0.96, bz), randf_range(0, 360))
+
+	for sx in [-34.5, 34.5]:
 		var bk := PropFactory.build_decor_glb("bookcaseClosed.glb", 2.4, 90.0 if sx < 0 else -90.0)
 		if bk != null:
-			bk.position = Vector3(sx, 0.0, 19.0)
+			bk.position = Vector3(sx, 0.0, 26.5)
 			add_child(bk)
 
 	for p_pos in [
-		Vector3(-7.5, 0.0, 14.0), Vector3(7.5, 0.0, 14.0),
-		Vector3(-15.5, FLOOR_2_Y, -12.5), Vector3(15.5, FLOOR_2_Y, -12.5),
-		Vector3(-8.5, FLOOR_3_Y, -70.0), Vector3(8.5, FLOOR_3_Y, -70.0),
+		Vector3(-8.5, 0.0, 21.0), Vector3(8.5, 0.0, 21.0),
+		Vector3(-17.5, FLOOR_2_Y, -16.5), Vector3(17.5, FLOOR_2_Y, -16.5),
+		Vector3(-10.5, FLOOR_3_Y, -98.0), Vector3(10.5, FLOOR_3_Y, -98.0),
 	]:
 		_spawn_clutter("plant", p_pos)
 
 
 func _spawn_lobby_terminal_and_debt_holo() -> void:
-	# Physical In-Game Black Market Terminal right inside the Entrance Safe Lobby!
 	market_terminal = BlackMarketTerminal.new()
-	market_terminal.position = Vector3(-6.2, 0.0, 18.8)
+	market_terminal.position = Vector3(-7.5, 0.0, 26.5)
 	market_terminal.rotation_degrees = Vector3(0, 32.0, 0)
 	add_child(market_terminal)
 
-	# Lore Reminder Hologram on Right Side of Lobby (Shows your stolen body & $1,000,000 Debt!)
 	var holo_hub := Node3D.new()
-	holo_hub.position = Vector3(6.2, 0.0, 18.8)
+	holo_hub.position = Vector3(7.5, 0.0, 26.5)
 	holo_hub.rotation_degrees = Vector3(0, -32.0, 0)
 	add_child(holo_hub)
 
@@ -673,121 +932,132 @@ func _spawn_prop(p_type: String, pos: Vector3) -> void:
 
 
 func _spawn_props() -> void:
+	# All props strictly clear of Tier 1->2 ramps (x=+-10, z=0..-15) & Tier 2->3 ramps (x=+-23, z=-56..-70)!
 	if sector_num == 1:
-		# === SECTOR 1: SPRAWLING NIGHT TOWER ===
-		# Safe Lobby Starter Breach Pair: Chair + Extinguisher + Laptop + Crate
-		_spawn_prop("chair", Vector3(-1.3, 0.6, 15.8))
-		_spawn_prop("extinguisher", Vector3(1.5, 0.6, 15.2))
-		_spawn_prop("laptop", Vector3(3.6, 0.5, 16.5))
-		_spawn_prop("crate", Vector3(-3.6, 0.5, 16.5))
+		# Zone 1: Safe Intake Lobby Starter Breach Set
+		_spawn_prop("chair", Vector3(-1.5, 0.6, 23.0))
+		_spawn_prop("extinguisher", Vector3(1.6, 0.6, 22.4))
+		_spawn_prop("laptop", Vector3(4.2, 0.5, 24.0))
+		_spawn_prop("crate", Vector3(-4.2, 0.5, 24.0))
 
 		# Central Grand Atrium
-		_spawn_prop("chair", Vector3(-3.5, 0.6, 1.5))
-		_spawn_prop("radio", Vector3(0.0, 1.65, -3.5))
-		_spawn_prop("microwave", Vector3(-3.0, 0.6, -10.5))
-		_spawn_prop("metal_bin", Vector3(2.8, 0.6, -10.5))
-		_spawn_prop("speaker", Vector3(0.0, 0.6, -18.5))
-		_spawn_prop("coffee_machine", Vector3(5.8, 1.35, 4.5))
+		_spawn_prop("chair", Vector3(-3.2, 0.6, 9.0))
+		_spawn_prop("radio", Vector3(0.0, 1.65, 4.5))
+		_spawn_prop("microwave", Vector3(-3.0, 0.6, -18.5))
+		_spawn_prop("metal_bin", Vector3(3.0, 0.6, -18.5))
+		_spawn_prop("speaker", Vector3(0.0, 0.6, -30.0))
+		_spawn_prop("coffee_machine", Vector3(5.5, 1.35, 10.0))
 
-		# West Wing: Executive Glass Conference Suite (100% clear of x=-16.5 ramp!)
-		_spawn_prop("sofa", Vector3(-25.5, 0.6, 4.0))
-		_spawn_prop("tv", Vector3(-25.5, 0.6, -2.0))
-		_spawn_prop("water_cooler", Vector3(-24.5, 0.9, -6.0))
-		_spawn_prop("floor_lamp", Vector3(-25.0, 0.9, 7.5))
-		_spawn_prop("extinguisher", Vector3(-22.5, 0.6, 6.5))
-		_spawn_prop("chair", Vector3(-22.0, 0.6, -15.5))
-		_spawn_prop("toaster", Vector3(-25.0, 0.6, -16.5))
+		# Zone 2: Enclosed Executive Boardroom (West Front)
+		_spawn_prop("chair", Vector3(-20.0, 0.6, 6.0))
+		_spawn_prop("extinguisher", Vector3(-20.0, 0.6, 2.5))
+		_spawn_prop("tv", Vector3(-33.0, 0.6, 6.5))
+		_spawn_prop("water_cooler", Vector3(-33.0, 0.9, -9.5))
+		_spawn_prop("toaster", Vector3(-20.0, 0.6, -9.5))
+		_spawn_prop("laptop", Vector3(-26.0, 1.35, 1.5))
 
-		# East Wing: Blinking Server Core (100% clear of x=+16.5 ramp!)
-		_spawn_prop("speaker", Vector3(22.5, 0.6, 6.5))
-		_spawn_prop("microwave", Vector3(22.0, 0.6, -4.5))
-		_spawn_prop("metal_bin", Vector3(22.0, 0.6, -8.5))
-		_spawn_prop("floor_lamp", Vector3(24.5, 0.9, 7.5))
-		_spawn_prop("extinguisher", Vector3(21.5, 0.6, -15.0))
-		_spawn_prop("laptop", Vector3(15.0, 0.5, -17.0))
+		# Zone 3: Enclosed Cold-Aisle Data Center (East Front)
+		_spawn_prop("microwave", Vector3(22.5, 0.6, 10.5))
+		_spawn_prop("metal_bin", Vector3(29.5, 0.6, 10.5))
+		_spawn_prop("speaker", Vector3(22.5, 0.6, -2.0))
+		_spawn_prop("floor_lamp", Vector3(29.5, 0.9, -11.5))
+		_spawn_prop("extinguisher", Vector3(17.5, 0.6, -11.5))
 
-		# Tier 2: West Lounge, Glass Skybridges & East Breakroom Lab
-		_spawn_prop("ceiling_fan", Vector3(0.0, FLOOR_2_Y + 0.5, -16.0))
-		_spawn_prop("toaster", Vector3(0.0, FLOOR_2_Y + 0.6, -26.0))
-		_spawn_prop("sofa", Vector3(-25.0, FLOOR_2_Y + 0.6, -14.0))
-		_spawn_prop("tv", Vector3(-25.0, FLOOR_2_Y + 0.6, -21.0))
-		_spawn_prop("water_cooler", Vector3(-23.0, FLOOR_2_Y + 0.9, -23.5))
-		_spawn_prop("floor_lamp", Vector3(-15.5, FLOOR_2_Y + 0.9, -31.0))
-		_spawn_prop("extinguisher", Vector3(-15.5, FLOOR_2_Y + 0.6, -34.0))
-		_spawn_prop("microwave", Vector3(24.5, FLOOR_2_Y + 1.55, -18.0))
-		_spawn_prop("metal_bin", Vector3(22.5, FLOOR_2_Y + 0.6, -20.0))
-		_spawn_prop("speaker", Vector3(22.5, FLOOR_2_Y + 0.6, -23.5))
-		_spawn_prop("toaster", Vector3(24.5, FLOOR_2_Y + 1.55, -27.0))
-		_spawn_prop("water_cooler", Vector3(22.5, FLOOR_2_Y + 0.9, -30.5))
-		_spawn_prop("coffee_machine", Vector3(0.0, FLOOR_2_Y + 0.5, -38.5))
+		# Zone 4 & 5: Confiscation Vault (West Rear) & Archive Bay (East Rear)
+		_spawn_prop("sofa", Vector3(-25.0, 0.6, -26.0))
+		_spawn_prop("tv", Vector3(-25.0, 0.6, -34.0))
+		_spawn_prop("water_cooler", Vector3(-20.0, 0.9, -34.0))
+		_spawn_prop("floor_lamp", Vector3(-28.0, 0.9, -47.0))
+		_spawn_prop("crate", Vector3(22.0, 0.5, -28.0))
+		_spawn_prop("chair", Vector3(28.0, 0.6, -32.0))
+		_spawn_prop("extinguisher", Vector3(28.0, 0.6, -42.0))
 
-		# Tier 3: Penthouse Boss Vault Arena (grounded cleanly on Tier 3 z = -56..-78!)
-		_spawn_prop("chair", Vector3(-4.5, FLOOR_3_Y + 0.6, -57.2))
-		_spawn_prop("extinguisher", Vector3(4.5, FLOOR_3_Y + 0.6, -57.2))
-		_spawn_prop("microwave", Vector3(-8.5, FLOOR_3_Y + 0.6, -62.5))
-		_spawn_prop("metal_bin", Vector3(-6.2, FLOOR_3_Y + 0.6, -64.0))
-		_spawn_prop("speaker", Vector3(-11.5, FLOOR_3_Y + 0.6, -65.0))
-		_spawn_prop("tv", Vector3(8.5, FLOOR_3_Y + 0.6, -62.5))
-		_spawn_prop("water_cooler", Vector3(6.2, FLOOR_3_Y + 0.9, -64.0))
-		_spawn_prop("toaster", Vector3(11.5, FLOOR_3_Y + 0.6, -65.0))
-		_spawn_prop("sofa", Vector3(-22.5, FLOOR_3_Y + 0.6, -69.0))
-		_spawn_prop("floor_lamp", Vector3(22.5, FLOOR_3_Y + 0.9, -69.0))
-		_spawn_prop("radio", Vector3(0.0, FLOOR_3_Y + 0.5, -57.2))
+		# Zone 6: Tier 2 Director's Suite, Cyber-Cafeteria & Skybridges + Catwalks
+		_spawn_prop("ceiling_fan", Vector3(0.0, FLOOR_2_Y + 0.5, -24.0))
+		_spawn_prop("toaster", Vector3(0.0, FLOOR_2_Y + 0.6, -38.0))
+		_spawn_prop("coffee_machine", Vector3(0.0, FLOOR_2_Y + 0.5, -51.0))
+		_spawn_prop("sofa", Vector3(-31.0, FLOOR_2_Y + 0.6, -24.0))
+		_spawn_prop("tv", Vector3(-31.0, FLOOR_2_Y + 0.6, -42.0))
+		_spawn_prop("water_cooler", Vector3(-21.0, FLOOR_2_Y + 0.9, -42.0))
+		_spawn_prop("floor_lamp", Vector3(-20.0, FLOOR_2_Y + 0.9, -28.0))
+		_spawn_prop("extinguisher", Vector3(-20.0, FLOOR_2_Y + 0.6, -31.0))
+		_spawn_prop("microwave", Vector3(31.5, FLOOR_2_Y + 1.55, -26.0))
+		_spawn_prop("metal_bin", Vector3(28.5, FLOOR_2_Y + 0.6, -28.5))
+		_spawn_prop("speaker", Vector3(28.5, FLOOR_2_Y + 0.6, -34.0))
+		_spawn_prop("toaster", Vector3(31.5, FLOOR_2_Y + 1.55, -39.0))
+		_spawn_prop("water_cooler", Vector3(28.5, FLOOR_2_Y + 0.9, -42.0))
+		_spawn_prop("laptop", Vector3(0.0, CATWALK_Y + 0.45, -34.0))
+
+		# Zone 7: Tier 3 Penthouse Boss Arena
+		_spawn_prop("chair", Vector3(-5.0, FLOOR_3_Y + 0.6, -71.5))
+		_spawn_prop("extinguisher", Vector3(5.0, FLOOR_3_Y + 0.6, -71.5))
+		_spawn_prop("microwave", Vector3(-10.0, FLOOR_3_Y + 0.6, -80.5))
+		_spawn_prop("metal_bin", Vector3(-7.0, FLOOR_3_Y + 0.6, -82.5))
+		_spawn_prop("speaker", Vector3(-13.5, FLOOR_3_Y + 0.6, -84.0))
+		_spawn_prop("tv", Vector3(10.0, FLOOR_3_Y + 0.6, -80.5))
+		_spawn_prop("water_cooler", Vector3(7.0, FLOOR_3_Y + 0.9, -82.5))
+		_spawn_prop("toaster", Vector3(13.5, FLOOR_3_Y + 0.6, -84.0))
+		_spawn_prop("sofa", Vector3(-28.0, FLOOR_3_Y + 0.6, -92.0))
+		_spawn_prop("floor_lamp", Vector3(28.0, FLOOR_3_Y + 0.9, -92.0))
+		_spawn_prop("radio", Vector3(0.0, FLOOR_3_Y + 0.5, -71.5))
 	else:
-		# === SECTOR 2: SPRAWLING NEON CULINARY & INDUSTRIAL TOWER ===
-		_spawn_prop("blender", Vector3(-1.4, 0.6, 15.8))
-		_spawn_prop("metal_bin", Vector3(1.4, 0.6, 15.2))
-		_spawn_prop("gas_canister", Vector3(-3.8, 0.6, 16.4))
-		_spawn_prop("toaster", Vector3(3.6, 0.6, 16.4))
+		# === SECTOR 2: INDUSTRIAL CULINARY & PROCESSING COMPLEX ===
+		_spawn_prop("blender", Vector3(-1.5, 0.6, 23.0))
+		_spawn_prop("metal_bin", Vector3(1.6, 0.6, 22.4))
+		_spawn_prop("gas_canister", Vector3(-4.2, 0.6, 24.0))
+		_spawn_prop("toaster", Vector3(4.2, 0.6, 24.0))
 
-		# Central & West Cold-Storage / Laundry
-		_spawn_prop("deep_fryer", Vector3(-3.0, 0.6, -9.5))
-		_spawn_prop("water_cooler", Vector3(3.0, 0.9, -9.5))
-		_spawn_prop("washer", Vector3(-24.5, 0.6, 2.0))
-		_spawn_prop("metal_bin", Vector3(-22.0, 0.6, -1.0))
-		_spawn_prop("gas_canister", Vector3(-16.0, 0.6, -14.0))
-		_spawn_prop("toaster", Vector3(-18.5, 0.6, -16.0))
-		_spawn_prop("radio", Vector3(0.0, 1.65, -3.5))
-		_spawn_prop("coffee_machine", Vector3(-5.8, 1.35, 4.5))
+		_spawn_prop("deep_fryer", Vector3(-3.2, 0.6, -18.5))
+		_spawn_prop("water_cooler", Vector3(3.2, 0.9, -18.5))
+		_spawn_prop("radio", Vector3(0.0, 1.65, 4.5))
+		_spawn_prop("coffee_machine", Vector3(-5.5, 1.35, 10.0))
 
-		# East Kitchen & Utility Bay (100% clear of x=+16.5 ramp!)
-		_spawn_prop("deep_fryer", Vector3(22.5, 0.6, 6.5))
-		_spawn_prop("water_cooler", Vector3(24.5, 0.9, 4.5))
-		_spawn_prop("blender", Vector3(22.0, 0.6, -6.5))
-		_spawn_prop("metal_bin", Vector3(22.0, 0.6, -10.0))
-		_spawn_prop("chair", Vector3(15.5, 0.6, -18.0))
-		_spawn_prop("extinguisher", Vector3(21.5, 0.6, -18.0))
+		# West Banquet & Cold Locker + Packaging Vault
+		_spawn_prop("washer", Vector3(-20.0, 0.6, 6.0))
+		_spawn_prop("metal_bin", Vector3(-20.0, 0.6, 2.0))
+		_spawn_prop("gas_canister", Vector3(-33.0, 0.6, 5.5))
+		_spawn_prop("toaster", Vector3(-33.0, 0.6, -8.5))
+		_spawn_prop("deep_fryer", Vector3(-25.0, 0.6, -26.0))
+		_spawn_prop("water_cooler", Vector3(-25.0, 0.9, -32.0))
 
-		# Tier 2 Galley & Mezzanine
-		_spawn_prop("ceiling_fan", Vector3(0.0, FLOOR_2_Y + 0.5, -16.0))
-		_spawn_prop("washer", Vector3(-23.5, FLOOR_2_Y + 0.6, -18.0))
-		_spawn_prop("metal_bin", Vector3(-21.0, FLOOR_2_Y + 0.6, -20.5))
-		_spawn_prop("speaker", Vector3(-16.0, FLOOR_2_Y + 0.6, -28.0))
-		_spawn_prop("microwave", Vector3(-16.0, FLOOR_2_Y + 0.6, -31.0))
-		_spawn_prop("deep_fryer", Vector3(24.5, FLOOR_2_Y + 1.55, -18.0))
-		_spawn_prop("water_cooler", Vector3(22.5, FLOOR_2_Y + 0.9, -21.0))
-		_spawn_prop("gas_canister", Vector3(22.5, FLOOR_2_Y + 0.6, -25.0))
-		_spawn_prop("toaster", Vector3(24.5, FLOOR_2_Y + 1.55, -28.0))
-		_spawn_prop("blender", Vector3(0.0, FLOOR_2_Y + 0.6, -38.5))
-		_spawn_prop("floor_lamp", Vector3(15.5, FLOOR_2_Y + 0.9, -34.0))
+		# East Furnace Core & Industrial Laundry
+		_spawn_prop("deep_fryer", Vector3(22.5, 0.6, 10.5))
+		_spawn_prop("water_cooler", Vector3(29.5, 0.9, 10.5))
+		_spawn_prop("blender", Vector3(22.5, 0.6, -3.0))
+		_spawn_prop("metal_bin", Vector3(29.5, 0.6, -11.5))
+		_spawn_prop("washer", Vector3(25.0, 0.6, -28.0))
+		_spawn_prop("gas_canister", Vector3(28.0, 0.6, -40.0))
 
-		# Tier 3 Pyro Penthouse Arena (aligned cleanly on Tier 3 z = -56..-78!)
-		_spawn_prop("deep_fryer", Vector3(-6.0, FLOOR_3_Y + 0.6, -57.4))
-		_spawn_prop("water_cooler", Vector3(-3.5, FLOOR_3_Y + 0.9, -57.4))
-		_spawn_prop("gas_canister", Vector3(4.5, FLOOR_3_Y + 0.6, -57.4))
-		_spawn_prop("toaster", Vector3(6.8, FLOOR_3_Y + 0.6, -57.4))
-		_spawn_prop("blender", Vector3(-9.5, FLOOR_3_Y + 0.6, -63.5))
-		_spawn_prop("metal_bin", Vector3(-7.0, FLOOR_3_Y + 0.6, -65.0))
-		_spawn_prop("washer", Vector3(-15.5, FLOOR_3_Y + 0.6, -67.0))
-		_spawn_prop("microwave", Vector3(9.5, FLOOR_3_Y + 0.6, -63.5))
-		_spawn_prop("speaker", Vector3(12.0, FLOOR_3_Y + 0.6, -65.0))
-		_spawn_prop("extinguisher", Vector3(0.0, FLOOR_3_Y + 0.6, -57.4))
+		# Tier 2 Galley, Tasting Lounge & Catwalks
+		_spawn_prop("ceiling_fan", Vector3(0.0, FLOOR_2_Y + 0.5, -24.0))
+		_spawn_prop("washer", Vector3(-30.0, FLOOR_2_Y + 0.6, -25.0))
+		_spawn_prop("metal_bin", Vector3(-26.5, FLOOR_2_Y + 0.6, -28.0))
+		_spawn_prop("speaker", Vector3(-20.5, FLOOR_2_Y + 0.6, -40.0))
+		_spawn_prop("microwave", Vector3(-20.5, FLOOR_2_Y + 0.6, -44.0))
+		_spawn_prop("deep_fryer", Vector3(31.5, FLOOR_2_Y + 1.55, -26.0))
+		_spawn_prop("water_cooler", Vector3(28.5, FLOOR_2_Y + 0.9, -30.0))
+		_spawn_prop("gas_canister", Vector3(28.5, FLOOR_2_Y + 0.6, -36.0))
+		_spawn_prop("toaster", Vector3(31.5, FLOOR_2_Y + 1.55, -40.0))
+		_spawn_prop("blender", Vector3(0.0, FLOOR_2_Y + 0.6, -51.0))
+		_spawn_prop("gas_canister", Vector3(0.0, CATWALK_Y + 0.5, -34.0))
+
+		# Tier 3 Pyro Penthouse Arena
+		_spawn_prop("deep_fryer", Vector3(-6.5, FLOOR_3_Y + 0.6, -71.5))
+		_spawn_prop("water_cooler", Vector3(-3.5, FLOOR_3_Y + 0.9, -71.5))
+		_spawn_prop("gas_canister", Vector3(4.5, FLOOR_3_Y + 0.6, -71.5))
+		_spawn_prop("toaster", Vector3(7.5, FLOOR_3_Y + 0.6, -71.5))
+		_spawn_prop("blender", Vector3(-11.0, FLOOR_3_Y + 0.6, -82.0))
+		_spawn_prop("metal_bin", Vector3(-8.0, FLOOR_3_Y + 0.6, -84.0))
+		_spawn_prop("washer", Vector3(-20.0, FLOOR_3_Y + 0.6, -89.0))
+		_spawn_prop("microwave", Vector3(11.0, FLOOR_3_Y + 0.6, -82.0))
+		_spawn_prop("speaker", Vector3(14.0, FLOOR_3_Y + 0.6, -84.0))
+		_spawn_prop("extinguisher", Vector3(0.0, FLOOR_3_Y + 0.6, -71.5))
 
 	if GameManager.get_mutator_id() == "volatile_warehouse":
 		for vp in [
-			Vector3(-6.0, 0.6, -3.5), Vector3(6.0, 0.6, -3.5),
-			Vector3(-18.0, FLOOR_2_Y + 0.6, -26.0), Vector3(18.0, FLOOR_2_Y + 0.6, -26.0),
-			Vector3(-4.0, FLOOR_3_Y + 0.6, -64.0), Vector3(4.0, FLOOR_3_Y + 0.6, -64.0),
+			Vector3(-6.0, 0.6, 2.0), Vector3(6.0, 0.6, 2.0),
+			Vector3(-22.0, FLOOR_2_Y + 0.6, -34.0), Vector3(22.0, FLOOR_2_Y + 0.6, -34.0),
+			Vector3(-5.0, FLOOR_3_Y + 0.6, -85.0), Vector3(5.0, FLOOR_3_Y + 0.6, -85.0),
 		]:
 			_spawn_prop("gas_canister" if randf() < 0.6 else "microwave", vp)
 
@@ -802,25 +1072,28 @@ func _spawn_hunter(h_type: String, pos: Vector3, is_vip: bool = false) -> void:
 
 
 func _spawn_hunters() -> void:
-	var jx := func() -> float: return randf_range(-1.8, 1.8) if GameManager.onboarding_completed else 0.0
+	var jx := func() -> float: return randf_range(-1.5, 1.5) if GameManager.onboarding_completed else 0.0
 
-	# Tier 1: Atrium Guard + West Conference Guard + East Server Room Enforcer (3 bots)
-	_spawn_hunter("sweeper", Vector3(0.0 + jx.call(), 0.1, 3.5))
-	_spawn_hunter("sniper", Vector3(-19.5 + jx.call(), 0.1, -8.0))
-	_spawn_hunter("sweeper", Vector3(19.5 + jx.call(), 0.1, -9.0))
+	# Tier 1 across all 5 Ground Zones (5 bots)
+	_spawn_hunter("sweeper", Vector3(0.0 + jx.call(), 0.1, 10.0))          # Atrium Front
+	_spawn_hunter("sweeper", Vector3(-26.0 + jx.call(), 0.1, 4.0))        # Boardroom (under chandelier!)
+	_spawn_hunter("sniper", Vector3(26.0 + jx.call(), 0.1, -4.0))         # Data Center (near explosive cores!)
+	_spawn_hunter("sniper", Vector3(-26.0 + jx.call(), 0.1, -32.0))       # Confiscation Vault
+	_spawn_hunter("sweeper", Vector3(26.0 + jx.call(), 0.1, -34.0))       # Archive Logistics Bay
 
-	# Tier 2: West Lounge + East Galley + Central Bridge Sniper + Optional VIP Golden Unit (3-4 bots)
-	_spawn_hunter("sweeper", Vector3(-19.5 + jx.call(), FLOOR_2_Y + 0.1, -20.0))
-	_spawn_hunter("sweeper", Vector3(19.5 + jx.call(), FLOOR_2_Y + 0.1, -24.0))
-	_spawn_hunter("sniper", Vector3(0.0 + jx.call(), FLOOR_2_Y + 0.1, -38.5))
+	# Tier 2: Director's Suite, Cyber-Cafeteria, Rear Bridge & Upper Catwalk (4-5 bots)
+	_spawn_hunter("sweeper", Vector3(-25.0 + jx.call(), FLOOR_2_Y + 0.1, -28.0))
+	_spawn_hunter("sweeper", Vector3(25.0 + jx.call(), FLOOR_2_Y + 0.1, -30.0))
+	_spawn_hunter("sniper", Vector3(0.0 + jx.call(), FLOOR_2_Y + 0.1, -50.0))
+	_spawn_hunter("sniper", Vector3(0.0, CATWALK_Y + 0.2, -34.0))          # High Catwalk Sniper!
 	if GameManager.get_mutator_id() == "vip_golden":
-		_spawn_hunter("sweeper", Vector3(0.0, FLOOR_2_Y + 0.1, -25.5), true)
+		_spawn_hunter("sweeper", Vector3(0.0, FLOOR_2_Y + 0.1, -24.0), true)
 
-	# Tier 3 Penthouse: 2 Wing Enforcers + THE SECTOR MECH MINI-BOSS (3 units)
-	_spawn_hunter("sniper", Vector3(-14.5 + jx.call(), FLOOR_3_Y + 0.1, -67.0))
-	_spawn_hunter("sniper", Vector3(14.5 + jx.call(), FLOOR_3_Y + 0.1, -67.0))
+	# Tier 3 Grand Penthouse: 2 Wing Enforcers + THE SECTOR MECH MINI-BOSS (3 units)
+	_spawn_hunter("sniper", Vector3(-16.0 + jx.call(), FLOOR_3_Y + 0.1, -90.0))
+	_spawn_hunter("sniper", Vector3(16.0 + jx.call(), FLOOR_3_Y + 0.1, -90.0))
 	var boss_type := "boss_shield" if sector_num == 1 else "boss_pyro"
-	_spawn_hunter(boss_type, Vector3(0.0, FLOOR_3_Y + 0.1, -61.5))
+	_spawn_hunter(boss_type, Vector3(0.0, FLOOR_3_Y + 0.1, -84.0))
 
 
 func _spawn_soul_vault_and_elevator() -> void:
@@ -834,9 +1107,9 @@ func _spawn_soul_vault_and_elevator() -> void:
 		soul_vault.part_name = "KINETIC LEGS // 2/5 HUMANITY"
 		soul_vault.ability_desc = "KINETIC BOOTS ONLINE: Ghostrunner Wall-Run + Shockwave Double-Jump!"
 	soul_vault.requires_boss_defeat = true
-	soul_vault.position = Vector3(0.0, FLOOR_3_Y, -69.0)
+	soul_vault.position = Vector3(0.0, FLOOR_3_Y, -98.0)
 	add_child(soul_vault)
 
 	elevator_portal = ElevatorPortal.new()
-	elevator_portal.position = Vector3(0.0, FLOOR_3_Y, -76.5)
+	elevator_portal.position = Vector3(0.0, FLOOR_3_Y, -109.5)
 	add_child(elevator_portal)

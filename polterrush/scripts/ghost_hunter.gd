@@ -418,9 +418,9 @@ func consume_for_hijack() -> void:
 	queue_free()
 
 
-func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, is_forbidden_combo: bool = false, attacker_pos: Vector3 = Vector3.ZERO) -> void:
+func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, is_forbidden_combo: bool = false, attacker_pos: Vector3 = Vector3.ZERO) -> bool:
 	if _is_dead or _hurt_invuln > 0.0:
-		return
+		return false
 
 	if hunter_type == "boss_shield" and stun_timer <= 0.0 and not is_forbidden_combo and attacker_pos != Vector3.ZERO:
 		var fwd := -global_transform.basis.z
@@ -428,22 +428,22 @@ func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, 
 		var flat_atk := Vector3(to_atk.x, 0.0, to_atk.z).normalized()
 		if fwd.dot(flat_atk) > 0.42 and to_atk.y < 2.2:
 			AudioFX.play_sfx("shield", 0.08, 2.5)
-			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.7, 0), "UV SHIELD BLOCKED - FLANK OR COMBO", Color(1.0, 0.52, 0.08), 80)
+			ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.7, 0), "UV SHIELD BLOCKED - FLANK OR COMBO", Color(1.0, 0.52, 0.08), 64)
 			FxSpawner.spawn_puff(get_tree().current_scene, global_position + fwd * 1.2 + Vector3(0, 1.4, 0), Color(1.0, 0.45, 0.05), 6, 0.85)
-			_hurt_invuln = 0.25
-			return
+			_hurt_invuln = 0.28
+			return false
 
 	var dmg := 2 if (is_forbidden_combo or GameManager.has_perk("chain_blast")) else 1
 	hp -= dmg
 	if hp > 0:
-		_hurt_invuln = 0.40
+		_hurt_invuln = 0.42
 		AudioFX.play_sfx("explosion" if is_forbidden_combo else "bonk", 0.08, 2.0)
 		FxSpawner.spawn_puff(get_tree().current_scene, global_position + Vector3(0, 1.5, 0), Color(1.0, 0.85, 0.14), 8, 1.1)
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 2.9, 0), "ARMOR HIT  %d/%d" % [hp, max_hp], Color(1.0, 0.86, 0.14), 92)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.0, 0), "ARMOR HIT %d/%d" % [hp, max_hp], Color(1.0, 0.86, 0.14), 68)
 		GameManager.update_boss_bar(display_name, hp, max_hp)
 		_play_semantic_anim("hit")
 		velocity += knock_vel.normalized() * 10.0 + Vector3(0, 3.0, 0)
-		return
+		return true
 
 	_is_dead = true
 	_hide_fx()
@@ -474,13 +474,14 @@ func take_lethal_hit(knock_vel: Vector3, weapon_desc: String, speed_kmh: float, 
 
 	if is_vip_golden:
 		GameManager.add_damage(15000, "VIP GOLDEN ROBOT BOUNTY")
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.0, 0), "VIP BOUNTY +$15,000!", Color(1.0, 0.88, 0.14), 108)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.0, 0), "VIP BOUNTY +$15,000!", Color(1.0, 0.88, 0.14), 72)
 
 	var corpse := _spawn_flying_corpse(final_knock)
 	GameManager.register_kill(display_name, weapon_desc, global_position, speed_kmh, is_forbidden_combo, is_boss, corpse)
 	if is_boss:
-		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.3, 0), "MECH DESTROYED - VAULT UNLOCKED", Color(1.0, 0.90, 0.14), 110)
+		ComicPopup.spawn(get_tree().current_scene, global_position + Vector3(0, 3.3, 0), "MECH DESTROYED - VAULT OPEN", Color(1.0, 0.90, 0.14), 72)
 	queue_free()
+	return true
 
 
 func _find_nearest_glass(max_dist: float) -> Node3D:

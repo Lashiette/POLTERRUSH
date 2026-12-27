@@ -373,15 +373,42 @@ static func build_humanity_hologram(has_arm: bool, has_legs: bool) -> Node3D:
 
 
 static func build_spectral_hand() -> Node3D:
+	# Sleek Articulated Cyber-Spectral Left Forearm & Casting Hand (Dishonored / Ghostrunner style!)
 	var root := Node3D.new()
-	var glow := make_hologram_material(Color(0.16, 0.96, 1.0), 0.95)
-	var core_gold := make_toon_material(Color(1.0, 0.88, 0.22), 0.2, 0.2, Color(1.0, 0.82, 0.12), 2.8, 0.0)
-	_add_cyl(root, 0.10, 0.24, Vector3(0, -0.26, 0), glow)
-	_add_box(root, Vector3(0.32, 0.34, 0.10), Vector3(0, 0.0, 0), glow)
-	_add_sphere(root, 0.08, Vector3(0, 0.0, -0.05), core_gold)
-	for fs in [{"x": -0.12, "h": 0.28, "y": 0.28}, {"x": -0.04, "h": 0.34, "y": 0.31}, {"x": 0.04, "h": 0.31, "y": 0.295}, {"x": 0.12, "h": 0.24, "y": 0.26}]:
-		_add_box(root, Vector3(0.064, float(fs["h"]), 0.068), Vector3(float(fs["x"]), float(fs["y"]), 0.0), glow)
-	_add_box(root, Vector3(0.070, 0.22, 0.070), Vector3(-0.21, 0.03, -0.02), glow, Vector3(0, 0, 38))
+	var glow := make_hologram_material(Color(0.14, 0.96, 1.0), 0.78)
+	var cuff_mat := make_toon_material(Color(0.08, 0.10, 0.15), 0.75, 0.22, Color(0.14, 0.96, 1.0), 0.65, 0.0)
+	var core_gold := make_toon_material(Color(1.0, 0.86, 0.20), 0.25, 0.18, Color(1.0, 0.80, 0.12), 2.4, 0.0)
+
+	# Sleek tapered spectral forearm extending off-screen bottom-left
+	_add_cyl(root, 0.072, 0.42, Vector3(0.0, -0.34, 0.06), glow, Vector3(14, 0, 0))
+	# Tech energy wrist cuff + pulsing golden conduit strip
+	_add_cyl(root, 0.092, 0.075, Vector3(0.0, -0.17, 0.02), cuff_mat, Vector3(8, 0, 0))
+	_add_box(root, Vector3(0.04, 0.055, 0.19), Vector3(0.0, -0.17, 0.02), core_gold, Vector3(8, 0, 0))
+
+	# Sculpted palm (sleeker, slightly curved inward toward crosshair)
+	_add_box(root, Vector3(0.24, 0.26, 0.075), Vector3(0.0, 0.0, 0.0), glow, Vector3(-6, 0, 0))
+	# Telekinetic golden palm core jewel
+	_add_sphere(root, 0.052, Vector3(0.0, 0.01, -0.042), core_gold)
+
+	# 4 Articulated 2-segment naturally curved fingers!
+	var fingers := [
+		{"x": -0.095, "len1": 0.14, "len2": 0.11, "splay": 7.0, "curl": 18.0},
+		{"x": -0.032, "len1": 0.17, "len2": 0.13, "splay": 2.0, "curl": 14.0},
+		{"x":  0.032, "len1": 0.16, "len2": 0.12, "splay": -2.0, "curl": 16.0},
+		{"x":  0.092, "len1": 0.13, "len2": 0.10, "splay": -7.0, "curl": 22.0},
+	]
+	for f in fingers:
+		var fx: float = float(f["x"])
+		var l1: float = float(f["len1"])
+		var l2: float = float(f["len2"])
+		var sp: float = float(f["splay"])
+		var cr: float = float(f["curl"])
+		_add_box(root, Vector3(0.046, l1, 0.048), Vector3(fx, 0.13 + l1 * 0.45, -0.015), glow, Vector3(cr, 0.0, sp))
+		_add_box(root, Vector3(0.038, l2, 0.040), Vector3(fx * 1.03, 0.13 + l1 + l2 * 0.36, -0.055), glow, Vector3(cr + 22.0, 0.0, sp))
+
+	# Natural opposed right-side thumb (for Left Hand!) curving toward palm center
+	_add_box(root, Vector3(0.052, 0.14, 0.052), Vector3(0.145, 0.01, -0.035), glow, Vector3(14.0, -18.0, -34.0))
+	_add_box(root, Vector3(0.042, 0.11, 0.042), Vector3(0.195, 0.10, -0.068), glow, Vector3(24.0, -24.0, -18.0))
 	return root
 
 

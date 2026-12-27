@@ -40,10 +40,12 @@ var _onboard_label: Label
 
 var _crosshair: Control
 var _target_hint: Label
-var _slowmo_bar: ProgressBar
-var _flight_bar: ProgressBar
-var _hijack_bar: ProgressBar
-var _fuse_bar: ProgressBar
+var _slowmo_fill: ColorRect
+var _flight_fill: ColorRect
+var _hijack_track: ColorRect
+var _hijack_fill: ColorRect
+var _fuse_track: ColorRect
+var _fuse_fill: ColorRect
 
 # In-Game Black Market Shop Overlay ([B] at Lobby Terminal!)
 var _ingame_shop_panel: PanelContainer
@@ -159,15 +161,15 @@ func _process(delta: float) -> void:
 		var st := _player.get_hud_state()
 		var speed_mat := _speed_lines_rect.material as ShaderMaterial
 		if speed_mat != null:
-			var intensity := 0.90 if bool(st["is_overload"]) else _player.get_speed_ratio()
+			var intensity := 0.72 if bool(st["is_overload"]) else (_player.get_speed_ratio() * 0.78)
 			speed_mat.set_shader_parameter("intensity", 0.0 if _cinema_active else intensity)
 		_slowmo_vignette.visible = bool(st["is_slowmo"]) and not _cinema_active
-		_slowmo_bar.value = float(st["slowmo_ratio"]) * 100.0
-		_flight_bar.value = float(st["flight_ratio"]) * 100.0
+		_slowmo_fill.size.x = 68.0 * clampf(float(st["slowmo_ratio"]), 0.0, 1.0)
+		_flight_fill.size.x = 68.0 * clampf(float(st["flight_ratio"]), 0.0, 1.0)
 		var f_chg := bool(st.get("fuse_charging", false))
-		_fuse_bar.visible = f_chg
+		_fuse_track.visible = f_chg
 		if f_chg:
-			_fuse_bar.value = float(st.get("fuse_ratio", 0.0)) * 100.0
+			_fuse_fill.size.x = 110.0 * clampf(float(st.get("fuse_ratio", 0.0)), 0.0, 1.0)
 
 		# Live 3-Slot Action Dock Refresh (zero confusion about what LMB / E / Q / C do!)
 		_refresh_action_dock(st)
@@ -176,7 +178,7 @@ func _process(delta: float) -> void:
 		var h_ammo := int(st.get("hijack_ammo", 0))
 		var h_max_ammo := int(st.get("hijack_max_ammo", 8))
 		var h_time := float(st["hijack_timer"])
-		_hijack_bar.visible = hijacking
+		_hijack_track.visible = hijacking
 		_hijack_visor_rect.visible = hijacking and not _cinema_active
 		_hijack_visor_header.visible = hijacking and not _cinema_active
 		if hijacking:
@@ -186,7 +188,7 @@ func _process(delta: float) -> void:
 				vmat.set_shader_parameter("warning_pulse", warn)
 			_hijack_visor_header.text = "NEURAL LINK // B.O.O. UNIT-OS   |   PLASMA CELLS: %d/%d   |   OVERLOAD: %.1fs" % [h_ammo, h_max_ammo, h_time]
 			_hijack_visor_header.modulate = Color(1.0, 0.24, 0.16) if warn > 0.5 else Color(1.0, 0.48, 0.42)
-			_hijack_bar.value = float(st["hijack_ratio"]) * 100.0
+			_hijack_fill.size.x = 120.0 * clampf(float(st["hijack_ratio"]), 0.0, 1.0)
 
 		# Live 3-Step Interactive Onboarding Banner (disappears forever after first combo!)
 		var step := int(st.get("onboarding_step", 3))
@@ -406,6 +408,7 @@ func _build_hud() -> void:
 	_boss_hp_bar = ProgressBar.new()
 	_boss_hp_bar.custom_minimum_size = Vector2(500, 14)
 	_boss_hp_bar.show_percentage = false
+	_style_bar(_boss_hp_bar, Color(1.0, 0.34, 0.10))
 	_boss_box.add_child(_boss_name_lbl)
 	_boss_box.add_child(_boss_hp_bar)
 
@@ -428,6 +431,7 @@ func _build_hud() -> void:
 	_overload_bar.custom_minimum_size = Vector2(180, 7)
 	_overload_bar.max_value = 100.0
 	_overload_bar.show_percentage = false
+	_style_bar(_overload_bar, Color(0.14, 0.94, 1.0))
 	tr.add_child(_damage_label)
 	tr.add_child(_rank_label)
 	tr.add_child(_combo_label)
@@ -444,42 +448,50 @@ func _build_hud() -> void:
 	dot.position = Vector2(-2.5, -2.5)
 	_crosshair.add_child(dot)
 
-	_slowmo_bar = ProgressBar.new()
-	_slowmo_bar.size = Vector2(68, 4)
-	_slowmo_bar.position = Vector2(-34, 14)
-	_slowmo_bar.max_value = 100.0
-	_slowmo_bar.value = 100.0
-	_slowmo_bar.show_percentage = false
-	_crosshair.add_child(_slowmo_bar)
+	# Razor-thin 4px micro-bars beneath crosshair (never bloated by ProgressBar theme min-height!)
+	var sm_bg := ColorRect.new()
+	sm_bg.color = Color(0.04, 0.06, 0.11, 0.78)
+	sm_bg.size = Vector2(68, 4)
+	sm_bg.position = Vector2(-34, 14)
+	_crosshair.add_child(sm_bg)
+	_slowmo_fill = ColorRect.new()
+	_slowmo_fill.color = Color(0.14, 0.94, 1.0, 0.95)
+	_slowmo_fill.size = Vector2(68, 4)
+	sm_bg.add_child(_slowmo_fill)
 
-	_flight_bar = ProgressBar.new()
-	_flight_bar.size = Vector2(68, 4)
-	_flight_bar.position = Vector2(-34, 21)
-	_flight_bar.max_value = 100.0
-	_flight_bar.value = 100.0
-	_flight_bar.modulate = Color(0.24, 1.0, 0.72)
-	_flight_bar.show_percentage = false
-	_crosshair.add_child(_flight_bar)
+	var fl_bg := ColorRect.new()
+	fl_bg.color = Color(0.04, 0.06, 0.11, 0.78)
+	fl_bg.size = Vector2(68, 4)
+	fl_bg.position = Vector2(-34, 21)
+	_crosshair.add_child(fl_bg)
+	_flight_fill = ColorRect.new()
+	_flight_fill.color = Color(0.24, 1.0, 0.72, 0.95)
+	_flight_fill.size = Vector2(68, 4)
+	fl_bg.add_child(_flight_fill)
 
-	_hijack_bar = ProgressBar.new()
-	_hijack_bar.size = Vector2(120, 6)
-	_hijack_bar.position = Vector2(-60, -28)
-	_hijack_bar.max_value = 100.0
-	_hijack_bar.modulate = Color(1.0, 0.22, 0.18)
-	_hijack_bar.show_percentage = false
-	_hijack_bar.visible = false
-	_crosshair.add_child(_hijack_bar)
+	_hijack_track = ColorRect.new()
+	_hijack_track.color = Color(0.05, 0.03, 0.04, 0.84)
+	_hijack_track.size = Vector2(120, 6)
+	_hijack_track.position = Vector2(-60, -26)
+	_hijack_track.visible = false
+	_crosshair.add_child(_hijack_track)
+	_hijack_fill = ColorRect.new()
+	_hijack_fill.color = Color(1.0, 0.22, 0.18, 0.96)
+	_hijack_fill.size = Vector2(120, 6)
+	_hijack_track.add_child(_hijack_fill)
 
-	_fuse_bar = ProgressBar.new()
-	_fuse_bar.size = Vector2(110, 7)
-	_fuse_bar.position = Vector2(-55, -18)
-	_fuse_bar.max_value = 100.0
-	_fuse_bar.modulate = Color(1.0, 0.86, 0.12)
-	_fuse_bar.show_percentage = false
-	_fuse_bar.visible = false
-	_crosshair.add_child(_fuse_bar)
+	_fuse_track = ColorRect.new()
+	_fuse_track.color = Color(0.05, 0.05, 0.08, 0.84)
+	_fuse_track.size = Vector2(110, 6)
+	_fuse_track.position = Vector2(-55, -18)
+	_fuse_track.visible = false
+	_crosshair.add_child(_fuse_track)
+	_fuse_fill = ColorRect.new()
+	_fuse_fill.color = Color(1.0, 0.86, 0.12, 0.98)
+	_fuse_fill.size = Vector2(0, 6)
+	_fuse_track.add_child(_fuse_fill)
 
-	_target_hint = _make_label("", 15, Color(0.14, 0.95, 1.0), Color(0.03, 0.04, 0.06))
+	_target_hint = _make_label("", 15, Color.WHITE, Color(0.03, 0.04, 0.06))
 	_target_hint.set_anchors_preset(Control.PRESET_CENTER)
 	_target_hint.offset_left = -300
 	_target_hint.offset_right = 300
@@ -506,13 +518,27 @@ func _build_hud() -> void:
 	_dock_container.add_theme_constant_override("separation", 5)
 	add_child(_dock_container)
 
+	var top_pill := PanelContainer.new()
+	top_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.03, 0.05, 0.09, 0.78)
+	psb.border_color = Color(0.18, 0.28, 0.42, 0.75)
+	psb.set_border_width_all(1)
+	psb.set_corner_radius_all(4)
+	psb.content_margin_left = 14
+	psb.content_margin_right = 14
+	psb.content_margin_top = 3
+	psb.content_margin_bottom = 3
+	top_pill.add_theme_stylebox_override("panel", psb)
+	_dock_container.add_child(top_pill)
+
 	var top_bar := HBoxContainer.new()
 	top_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_bar.add_theme_constant_override("separation", 18)
-	_dock_container.add_child(top_bar)
+	top_pill.add_child(top_bar)
 
-	_vessel_label = _make_label("SPECTRAL FORM  [1-HIT]", 15, Color(0.14, 0.94, 1.0), Color(0.03, 0.04, 0.06))
-	_air_slam_pill = _make_label("[C / CTRL] AIR SLAM READY", 13, Color(1.0, 0.76, 0.14), Color(0.03, 0.04, 0.06))
+	_vessel_label = _make_label("SPECTRAL FORM  |  1-HIT", 14, Color(0.14, 0.94, 1.0), Color(0.03, 0.04, 0.06))
+	_air_slam_pill = _make_label("[C / CTRL] AIR SLAM", 13, Color(1.0, 0.78, 0.16), Color(0.03, 0.04, 0.06))
 	_air_slam_pill.visible = false
 	top_bar.add_child(_vessel_label)
 	top_bar.add_child(_air_slam_pill)
@@ -556,6 +582,7 @@ func _build_hud() -> void:
 	_q_bar.max_value = 100.0
 	_q_bar.value = 100.0
 	_q_bar.show_percentage = false
+	_style_bar(_q_bar, Color.WHITE)
 	vb3.add_child(_q_title)
 	vb3.add_child(_q_sub)
 	vb3.add_child(_q_bar)
@@ -817,6 +844,20 @@ func _build_invoice_panel() -> void:
 	inv_btns.add_child(btn)
 
 
+func _style_bar(bar: ProgressBar, fill_col: Color) -> void:
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.05, 0.07, 0.12, 0.86)
+	bg.set_corner_radius_all(2)
+	bg.set_content_margin_all(0)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = fill_col
+	fg.set_corner_radius_all(2)
+	fg.set_content_margin_all(0)
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fg)
+	bar.add_theme_font_size_override("font_size", 1)
+
+
 func _make_label(txt: String, size: int, color: Color, outline_col: Color) -> Label:
 	var lbl := Label.new()
 	lbl.text = txt
@@ -875,15 +916,15 @@ func _on_player_state_changed(st: Dictionary) -> void:
 		var pdata := ComboSystem.get_prop(p)
 		var dur := int(st.get("durability", 1))
 		var max_dur := maxi(1, int(st.get("max_durability", 1)))
-		var pips := "  [" + "#".repeat(clampi(dur, 0, max_dur)) + ".".repeat(clampi(max_dur - dur, 0, max_dur)) + "]"
+		var armor_tag := "  |  ARMOR %d/%d" % [dur, max_dur] if max_dur > 1 else "  |  1-HIT"
 		if not cname.is_empty():
-			_vessel_label.text = "%s  (%s + %s)%s" % [cname, String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), pips]
+			_vessel_label.text = "%s (%s + %s)%s" % [cname, String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), armor_tag]
 			_vessel_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.14))
 		elif not f.is_empty():
-			_vessel_label.text = "%s + %s%s" % [String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), pips]
+			_vessel_label.text = "%s + %s%s" % [String(pdata["short"]), String(ComboSystem.get_prop(f)["short"]), armor_tag]
 			_vessel_label.add_theme_color_override("font_color", Color(0.14, 0.94, 1.0))
 		else:
-			_vessel_label.text = String(pdata["name"]).to_upper() + pips + "  //  [F] THROW"
+			_vessel_label.text = "%s%s  |  [F] THROW" % [String(pdata["name"]).to_upper(), armor_tag]
 			_vessel_label.add_theme_color_override("font_color", pdata["color"])
 
 

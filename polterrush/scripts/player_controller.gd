@@ -180,23 +180,27 @@ func _build_rig() -> void:
 	_camera.current = true
 	_head.add_child(_camera)
 
+	# RIGHT SIDE: Possessed prop held cleanly like an FPS weapon (ZERO overlap with Left Spectral Hand!)
 	_fps_main_holder = Node3D.new()
-	_fps_main_holder.position = Vector3(-0.46, -0.44, -0.78)
-	_fps_main_holder.scale = Vector3.ONE * 0.48
+	_fps_main_holder.position = Vector3(0.56, -0.44, -0.88)
+	_fps_main_holder.scale = Vector3.ONE * 0.38
 	_camera.add_child(_fps_main_holder)
 
+	# RIGHT-UPPER ORBIT: Fused combo partner floats crisply beside/above the possessed item!
 	_fps_fused_holder = Node3D.new()
-	_fps_fused_holder.position = Vector3(0.50, -0.40, -0.78)
-	_fps_fused_holder.scale = Vector3.ONE * 0.44
+	_fps_fused_holder.position = Vector3(0.80, -0.16, -0.98)
+	_fps_fused_holder.scale = Vector3.ONE * 0.27
 	_camera.add_child(_fps_fused_holder)
 
+	# LEFT SIDE: Reclaimed Cyber-Spectral Left Hand framed cleanly to the left of the Action Dock!
 	_fps_spectral_hand = PropFactory.build_spectral_hand()
-	_fps_spectral_hand.position = Vector3(-0.32, -0.34, -0.62)
-	_fps_spectral_hand.rotation_degrees = Vector3(-28.0, 22.0, -14.0)
-	_fps_spectral_hand.scale = Vector3.ONE * 0.50
+	_fps_spectral_hand.position = Vector3(-0.66, -0.34, -0.72)
+	_fps_spectral_hand.rotation_degrees = Vector3(-42.0, 40.0, -28.0)
+	_fps_spectral_hand.scale = Vector3.ONE * 0.54
 	_fps_spectral_hand.visible = GameManager.has_soul_part("left_hand")
 	_camera.add_child(_fps_spectral_hand)
 
+	# Subtle sleek energy halo tucked neatly beneath the right-hand item (NOT a huge hula-hoop!)
 	_fps_aura_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.44
@@ -204,15 +208,15 @@ func _build_rig() -> void:
 	_fps_aura_ring.mesh = tm
 	var skin_col := GameManager.get_skin_color()
 	var aura_mat := StandardMaterial3D.new()
-	aura_mat.albedo_color = Color(skin_col.r, skin_col.g, skin_col.b, 0.75)
+	aura_mat.albedo_color = Color(skin_col.r, skin_col.g, skin_col.b, 0.42)
 	aura_mat.emission_enabled = true
 	aura_mat.emission = skin_col
-	aura_mat.emission_energy_multiplier = 2.8
+	aura_mat.emission_energy_multiplier = 1.6
 	aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_fps_aura_ring.material_override = aura_mat
-	_fps_aura_ring.position = Vector3(-0.46, -0.48, -0.78)
-	_fps_aura_ring.scale = Vector3.ONE * 0.52
+	_fps_aura_ring.position = Vector3(0.56, -0.56, -0.88)
+	_fps_aura_ring.scale = Vector3.ONE * 0.28
 	_camera.add_child(_fps_aura_ring)
 
 	_spring_arm = SpringArm3D.new()
@@ -251,15 +255,15 @@ func _build_rig() -> void:
 
 	_tether_mesh = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.042
-	cm.bottom_radius = 0.080
+	cm.top_radius = 0.014
+	cm.bottom_radius = 0.022
 	cm.height = 1.0
 	_tether_mesh.mesh = cm
 	var tmat := StandardMaterial3D.new()
-	tmat.albedo_color = Color(0.12, 0.96, 1.0, 0.85)
+	tmat.albedo_color = Color(0.12, 0.96, 1.0, 0.52)
 	tmat.emission_enabled = true
 	tmat.emission = Color(0.12, 0.96, 1.0)
-	tmat.emission_energy_multiplier = 4.2
+	tmat.emission_energy_multiplier = 2.8
 	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_tether_mesh.material_override = tmat
@@ -704,13 +708,21 @@ func _check_high_speed_impacts() -> void:
 				w_name = String(active_combo["name"])
 			var popup_txt := "SHRED" if beyblade_timer > 0.0 else ("OVERLOAD" if is_overload else String(ComboSystem.get_prop(possessed_prop_type)["onomatopoeia"]))
 			var popup_col: Color = Color(0.28, 1.0, 0.58) if beyblade_timer > 0.0 else (Color(0.15, 0.95, 1.0) if is_overload else ComboSystem.get_prop(possessed_prop_type)["color"])
-			AudioFX.play_sfx("bonk", 0.08, 2.0)
-			ComicPopup.spawn(get_tree().current_scene, enemy.global_position + Vector3(0, 1.7, 0), popup_txt, popup_col, 92)
 			var knock := (velocity.normalized() + Vector3(0, 0.45, 0)).normalized() * maxf(speed * 1.25, 25.0)
-			enemy.take_lethal_hit(knock, w_name, speed_kmh, is_combo, global_position)
-			_trigger_impact_juice(popup_col, 0.36, 0.045)
+			var hit_registered: bool = bool(enemy.take_lethal_hit(knock, w_name, speed_kmh, is_combo, global_position))
+			if not hit_registered:
+				continue
+			AudioFX.play_sfx("bonk", 0.08, 2.0)
+			ComicPopup.spawn(get_tree().current_scene, enemy.global_position + Vector3(0, 2.0, 0), popup_txt, popup_col, 64)
+			_trigger_impact_juice(popup_col, 0.34, 0.04)
 			slowmo_energy = max_slowmo_energy
 			flight_energy = max_flight_energy
+			# Cleanly bounce off a surviving multi-HP Boss Mech instead of grinding inside its collider!
+			if is_instance_valid(enemy) and bool(enemy.get("is_boss")) and enemy is Node3D:
+				var away: Vector3 = global_position - (enemy as Node3D).global_position
+				away.y = 0.0
+				away = away.normalized() if away.length() > 0.05 else Vector3(0, 0, 1)
+				velocity = away * 15.0 + Vector3(0, 6.2, 0)
 
 
 func _has_los_to(pos: Vector3) -> bool:
@@ -829,19 +841,25 @@ func _update_tether_beam() -> void:
 		target_node = _targeted_prop
 
 	if target_node != null:
-		var start := global_position + Vector3(0, 0.88, 0)
-		var end := target_node.global_position + Vector3(0, 0.20, 0)
+		# Sleek telekinetic energy thread originating from Left Spectral Hand / lower-left (never dead-center face!)
+		var start := global_position + Vector3(0, 0.92, 0)
+		if _camera.current:
+			if _fps_spectral_hand.visible:
+				start = _fps_spectral_hand.global_position + (-_camera.global_transform.basis.z * 0.14)
+			else:
+				start = _camera.global_position - _camera.global_transform.basis.x * 0.48 - _camera.global_transform.basis.y * 0.36 - _camera.global_transform.basis.z * 0.58
+		var end := target_node.global_position + Vector3(0, 0.25, 0)
 		var dist := start.distance_to(end)
-		if dist > 0.25:
+		if dist > 0.35:
 			_tether_mesh.visible = true
 			var tmat := _tether_mesh.material_override as StandardMaterial3D
 			if tmat != null:
-				tmat.albedo_color = Color(beam_col.r, beam_col.g, beam_col.b, 0.90)
+				tmat.albedo_color = Color(beam_col.r, beam_col.g, beam_col.b, 0.68 if _fuse_charging else 0.42)
 				tmat.emission = beam_col
 			_tether_mesh.global_position = (start + end) * 0.5
 			_tether_mesh.look_at(end, Vector3.UP)
 			_tether_mesh.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-			var thick := 1.8 if _fuse_charging else 1.0
+			var thick := 1.45 if _fuse_charging else 0.85
 			_tether_mesh.scale = Vector3(thick, dist, thick)
 			return
 	_tether_mesh.visible = false
@@ -1582,19 +1600,26 @@ func _update_camera_juice(delta: float, unscaled_delta: float) -> void:
 	if horiz_speed > 1.0 and is_on_floor():
 		_view_bob_time += delta * (horiz_speed * (0.58 if is_hijacking_robot else 0.72))
 
-	var kick_z := _viewmodel_kick * (0.24 if is_hijacking_robot else 0.18)
+	var kick_z := _viewmodel_kick * (0.24 if is_hijacking_robot else 0.16)
 	if is_hijacking_robot:
+		_fps_main_holder.scale = Vector3.ONE * 0.48
+		_fps_fused_holder.scale = Vector3.ONE * 0.44
 		_fps_main_holder.position = Vector3(-0.46, -0.42 + sin(_view_bob_time) * 0.024, -0.66 + kick_z * 0.35)
 		_fps_fused_holder.position = Vector3(0.42, -0.30 + cos(_view_bob_time) * 0.022 + _gun_recoil_pitch * 0.10, -0.68 + kick_z)
 		_fps_fused_holder.rotation.x = _gun_recoil_pitch
 	else:
-		_fps_main_holder.position = Vector3(-0.46, -0.44 + sin(_view_bob_time) * 0.030, -0.78 + kick_z)
-		_fps_fused_holder.position = Vector3(0.50, -0.40 + cos(_view_bob_time * 1.1) * 0.032, -0.76 + kick_z * 0.9)
+		# Clean FPS Dual-Side Layout: Spectral Left Hand on LEFT, Possessed Item + Fused Combo on RIGHT!
+		_fps_main_holder.scale = Vector3.ONE * 0.38
+		_fps_fused_holder.scale = Vector3.ONE * 0.27
+		_fps_main_holder.position = Vector3(0.56, -0.44 + sin(_view_bob_time) * 0.024, -0.88 + kick_z)
+		_fps_fused_holder.position = Vector3(0.80, -0.16 + cos(_view_bob_time * 1.1) * 0.026, -0.98 + kick_z * 0.85)
 		_fps_fused_holder.rotation.x = lerpf(_fps_fused_holder.rotation.x, 0.0, clampf(unscaled_delta * 12.0, 0.0, 1.0))
-	_fps_aura_ring.rotate_y(unscaled_delta * 2.8)
-	_fps_aura_ring.position.y = -0.48 + sin(_view_bob_time) * 0.030
+	_fps_aura_ring.rotate_y(unscaled_delta * 2.4)
+	_fps_aura_ring.position = Vector3(0.56, -0.56 + sin(_view_bob_time) * 0.024, -0.88 + kick_z)
 	if _fps_spectral_hand.visible:
-		_fps_spectral_hand.position = Vector3(-0.38 + _hand_reach * 0.14, -0.34 + _hand_reach * 0.12 + sin(_view_bob_time) * 0.02, -0.62 - _hand_reach * 0.28)
+		var reach := maxf(_hand_reach, _fuse_charge_time / FUSE_CHARGE_DURATION if _fuse_charging else 0.0)
+		_fps_spectral_hand.position = Vector3(-0.66 + reach * 0.16, -0.34 + reach * 0.14 + sin(_view_bob_time) * 0.018, -0.72 - reach * 0.24)
+		_fps_spectral_hand.rotation_degrees = Vector3(-42.0 - reach * 20.0, 40.0 - reach * 16.0, -28.0 + reach * 12.0)
 
 	if not active_combo.is_empty():
 		_fps_fused_holder.rotate_y(unscaled_delta * 3.4)

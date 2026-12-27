@@ -27,3 +27,8 @@ Thumbs.db
 desktop.ini
 *.log
 *.lnk
+
+# Local gameplay recordings
+*.mkv
+*.mp4
+*.webm

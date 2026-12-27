@@ -97,13 +97,13 @@ func _build_luxury_glass_elevator() -> void:
 	warm_fill.omni_range = 10.0
 	add_child(warm_fill)
 
-	# Digital LED Floor Display above panoramic window
+	# Digital LED Floor Display cleanly above panoramic window (zero overlap with HUD!)
 	_floor_led_label = Label3D.new()
 	_floor_led_label.text = "FLOOR 25  //  ASCENDING"
-	_floor_led_label.font_size = 52
+	_floor_led_label.font_size = 42
 	_floor_led_label.outline_size = 10
 	_floor_led_label.modulate = Color(0.14, 0.96, 1.0)
-	_floor_led_label.position = Vector3(0, 3.65, -2.75)
+	_floor_led_label.position = Vector3(0, 3.05, -2.75)
 	add_child(_floor_led_label)
 
 	# === ADULT 1.85m HOLOGRAPHIC HUMANITY SCANNER (Quaternius Suit.glb + Scanline Shader!) ===
@@ -127,22 +127,13 @@ func _build_luxury_glass_elevator() -> void:
 	add_child(ring)
 
 	_hologram_pivot = Node3D.new()
-	_hologram_pivot.position = Vector3(0, 0.22, -1.1)
-	_hologram_pivot.scale = Vector3.ONE * 1.18
+	_hologram_pivot.position = Vector3(0, 0.18, -1.1)
+	_hologram_pivot.scale = Vector3.ONE * 1.02
 	add_child(_hologram_pivot)
 	_hologram_pivot.add_child(PropFactory.build_humanity_hologram(
 		GameManager.has_soul_part("left_hand"),
 		GameManager.has_soul_part("legs")
 	))
-
-	var status_lbl := Label3D.new()
-	var hcount := GameManager.unlocked_soul_parts.size()
-	status_lbl.text = "HUMANITY RECONSTRUCTION  [%d / 5]\nARM ONLINE  //  NEXT: LEGS (SECTOR 02)" % hcount
-	status_lbl.font_size = 34
-	status_lbl.outline_size = 8
-	status_lbl.modulate = Color(0.88, 0.96, 1.0)
-	status_lbl.position = Vector3(0, 2.75, -1.1)
-	add_child(status_lbl)
 
 	_cam = Camera3D.new()
 	_cam.fov = 62.0
@@ -200,6 +191,20 @@ func _build_perk_ui() -> void:
 	_top_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07))
 	_top_lbl.add_theme_constant_override("outline_size", 4)
 	_ui_layer.add_child(_top_lbl)
+
+	var sub_lbl := Label.new()
+	var hcount := GameManager.unlocked_soul_parts.size()
+	sub_lbl.text = "HUMANITY RECONSTRUCTION [%d / 5]   |   LEFT ARM ONLINE  ->  NEXT TARGET: KINETIC LEGS (SECTOR 02)" % hcount
+	sub_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	sub_lbl.offset_left = -480
+	sub_lbl.offset_right = 480
+	sub_lbl.offset_top = 54
+	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_lbl.add_theme_font_size_override("font_size", 13)
+	sub_lbl.add_theme_color_override("font_color", Color(0.14, 0.96, 1.0))
+	sub_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07))
+	sub_lbl.add_theme_constant_override("outline_size", 3)
+	_ui_layer.add_child(sub_lbl)
 
 	# In-Elevator Black Market Quick-Buy Toggle!
 	var shop_btn := Button.new()
